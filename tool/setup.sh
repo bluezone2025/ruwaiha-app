@@ -25,7 +25,7 @@ fi
 
 # 4) packages + icons
 flutter pub get
-dart run flutter_launcher_icons
+dart run flutter_launcher_icons || echo "Icons skipped"
 
 echo
 echo "Ready. Try it:   flutter run"
