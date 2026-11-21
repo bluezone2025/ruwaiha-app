@@ -43,7 +43,7 @@ class RuwaihaApp extends StatelessWidget {
       fontFamily: font,
       fontFamilyFallback: AppFonts.fallback(s.ar),
       // Smooth sliding pages on both platforms (with swipe-back on iPhone).
-      pageTransitionsTheme: const PageTransitionsTheme(builders: {
+      pageTransitionsTheme: PageTransitionsTheme(builders: {
         TargetPlatform.android: CupertinoPageTransitionsBuilder(),
         TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
       }),
