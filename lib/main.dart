@@ -9,7 +9,6 @@ import 'screens/account_screen.dart';
 import 'screens/cart_screen.dart';
 import 'screens/categories_screen.dart';
 import 'screens/home_screen.dart';
-import 'screens/search_screen.dart';
 import 'screens/wishlist_screen.dart';
 import 'state/app_state.dart';
 import 'widgets/common.dart';
@@ -102,41 +101,64 @@ class _ShellState extends State<Shell> {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
-    final pages = const [HomeScreen(), CategoriesScreen(), SearchScreen(), WishlistScreen(), AccountScreen()];
+    // Tabs: 0 home, 1 collection (sections), 2 favourites, 3 account. Search opens from the home header.
+    final pages = const [HomeScreen(), CategoriesScreen(), WishlistScreen(), AccountScreen()];
+    // Drawn in the design's order (account first), so in Arabic it reads account ... home from right to left.
     final items = [
-      (Icons.home_outlined, Icons.home_rounded, s.t('الرئيسية', 'Home')),
-      (Icons.grid_view_outlined, Icons.grid_view_rounded, s.t('الأقسام', 'Sections')),
-      (Icons.search_rounded, Icons.search_rounded, s.t('بحث', 'Search')),
-      (Icons.favorite_border, Icons.favorite, s.t('المفضلة', 'Favourites')),
-      (Icons.person_outline, Icons.person, s.t('حسابي', 'Account')),
+      (3, Icons.person_outline, Icons.person, s.t('حسابي', 'Account')),
+      (2, Icons.favorite_border, Icons.favorite, s.t('المفضلة', 'Favourites')),
+      (1, Icons.inventory_2_outlined, Icons.inventory_2, s.t('المجموعة', 'Collection')),
+      (0, Icons.home_outlined, Icons.home_rounded, s.t('الرئيسية', 'Home')),
     ];
     return Scaffold(
+      backgroundColor: tab == 0 ? RD.softCream : RColors.bg,
       body: IndexedStack(index: tab, children: pages),
       bottomNavigationBar: Container(
-        decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: RColors.line))),
+        color: tab == 0 ? RD.softCream : RColors.bg,
         child: SafeArea(
           top: false,
-          child: SizedBox(
-            height: 62,
-            child: Row(children: List.generate(items.length, (i) {
-              final on = i == tab;
-              final it = items[i];
-              return Expanded(
-                child: InkWell(
-                  onTap: () => setTab(i),
-                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-                      decoration: BoxDecoration(color: on ? RColors.sand : Colors.transparent, borderRadius: BorderRadius.circular(12)),
-                      child: Icon(on ? it.$2 : it.$1, size: 23, color: on ? RColors.ink : RColors.muted),
+          minimum: const EdgeInsets.only(bottom: 10),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
+            child: Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: RD.navBg,
+                borderRadius: BorderRadius.circular(40),
+                border: Border.all(color: const Color(0x1AFFFFFF)),
+                boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 30, offset: Offset(0, 12))],
+              ),
+              child: Row(children: [
+                for (final it in items)
+                  Expanded(
+                    child: Semantics(
+                      button: true,
+                      selected: tab == it.$1,
+                      label: it.$4,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => setTab(it.$1),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 220),
+                          padding: const EdgeInsets.symmetric(vertical: 6),
+                          decoration: BoxDecoration(
+                            color: tab == it.$1 ? RD.navOn : Colors.transparent,
+                            borderRadius: BorderRadius.circular(30),
+                            boxShadow: tab == it.$1 ? const [BoxShadow(color: Color(0x33000000), blurRadius: 4, offset: Offset(0, 2))] : null,
+                          ),
+                          child: Column(mainAxisSize: MainAxisSize.min, children: [
+                            Icon(tab == it.$1 ? it.$3 : it.$2, size: 21, color: tab == it.$1 ? Colors.white : const Color(0x99FFFFFF)),
+                            const SizedBox(height: 3),
+                            Text(it.$4,
+                                maxLines: 1,
+                                style: rf(10, weight: tab == it.$1 ? FontWeight.w600 : FontWeight.w400, color: tab == it.$1 ? Colors.white : const Color(0x99FFFFFF))),
+                          ]),
+                        ),
+                      ),
                     ),
-                    const SizedBox(height: 2),
-                    Text(it.$3, style: TextStyle(fontSize: 11, fontWeight: on ? FontWeight.w800 : FontWeight.w500, color: on ? RColors.ink : RColors.muted)),
-                  ]),
-                ),
-              );
-            })),
+                  ),
+              ]),
+            ),
           ),
         ),
       ),
