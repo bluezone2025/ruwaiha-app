@@ -1,17 +1,62 @@
-import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
 import '../api/api_client.dart';
 import '../api/models.dart';
 import '../config.dart';
-import '../main.dart';
 import '../state/app_state.dart';
 import '../widgets/common.dart';
+import 'cart_screen.dart';
 import 'category_products_screen.dart';
 import 'product_screen.dart';
 import 'products_screen.dart';
+import 'search_screen.dart';
+
+/// Colours of the new home design (Ruwaiha Haute Parfumerie).
+class RD {
+  static const Color burgundy = Color(0xFF3B0813);
+  static const Color garnet = Color(0xFF24040B);
+  static const Color ruby = Color(0xFF6B1024);
+  static const Color cream = Color(0xFFF7F3EE);
+  static const Color softCream = Color(0xFFFAF7F2);
+  static const Color charcoal = Color(0xFF1A1817);
+  static const Color gold = Color(0xFFC8A367);
+  static const Color pill = Color(0xFFF8EFEA);
+  static const Color navBg = Color(0xFF1F060C);
+  static const Color navOn = Color(0xFF4D0C19);
+  static const Color stone100 = Color(0xFFF5F5F4);
+  static const Color stone200 = Color(0xFFE7E5E4);
+  static const Color stone300 = Color(0xFFD6D3D1);
+  static const Color stone400 = Color(0xFFA8A29E);
+  static const Color stone500 = Color(0xFF78716C);
+  static const Color stone900 = Color(0xFF1C1917);
+}
+
+/// Alexandria, the font of the design.
+TextStyle rf(double size, {FontWeight weight = FontWeight.w400, Color color = RD.charcoal, double? height, double? spacing}) =>
+    GoogleFonts.alexandria(fontSize: size, fontWeight: weight, color: color, height: height, letterSpacing: spacing);
+
+void _openProduct(BuildContext context, Product p) {
+  Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProductScreen(productId: p.id, preview: p)));
+}
+
+void _openCategory(BuildContext context, Category c) {
+  Navigator.of(context).push(MaterialPageRoute(builder: (_) => CategoryProductsScreen(category: c)));
+}
+
+void _openAll(BuildContext context) {
+  Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProductsScreen()));
+}
+
+String _ar(Category c) => '${c.raw['title_ar'] ?? ''}'.trim();
+String _en(Category c) => '${c.raw['title_en'] ?? ''}'.trim().toLowerCase();
+bool _isOffers(Category c) => _ar(c) == 'عروض' || _en(c).contains('offer');
+bool _isGifts(Category c) => _ar(c).contains('هدايا') || _ar(c).contains('هدية') || _en(c).contains('gift');
+
+String _size(Product p) => '${p.raw['fragrance_size'] ?? ''}'.trim();
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -20,10 +65,8 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  List<Slide> slides = [];
   List<Category> cats = [];
   List<Product> fresh = [];
-  List<Product> sale = [];
   bool loading = true;
   String? error;
 
@@ -41,10 +84,8 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       final r = await ApiClient.instance.get('/home');
       final d = r['data'] ?? {};
-      slides = asList(d['sliders']).map(Slide.new).where((x) => x.image.isNotEmpty || x.poster.isNotEmpty).toList();
       cats = asList(d['categories']).map(Category.new).toList();
       fresh = asList(d['new_products']).map(Product.new).toList();
-      sale = asList(d['sale_products']).map(Product.new).toList();
     } on ApiException catch (e) {
       error = e.message;
     } catch (_) {
@@ -53,253 +94,764 @@ class _HomeScreenState extends State<HomeScreen> {
     if (mounted) setState(() => loading = false);
   }
 
+  /// Bukhoor for the tall tile, then perfumes and oud oil, like the design; any other sections fill the gaps.
+  List<Category> _bento() {
+    final pool = cats.where((c) => !_isOffers(c) && !_isGifts(c)).toList();
+    final out = <Category>[];
+    for (final name in const ['بخور', 'عطور', 'دهن عود']) {
+      for (final c in pool) {
+        if (_ar(c) == name && !out.contains(c)) {
+          out.add(c);
+          break;
+        }
+      }
+    }
+    for (final c in pool) {
+      if (out.length >= 3) break;
+      if (!out.contains(c)) out.add(c);
+    }
+    return out;
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
+    if (loading) return const Scaffold(backgroundColor: RD.softCream, body: Loading());
+    if (error != null) return Scaffold(backgroundColor: RD.softCream, body: SafeArea(child: ErrorRetry(error!, load)));
+
+    final hero = fresh.take(4).toList();
+    final arrivals = fresh.skip(4).take(4).toList();
+    final curated = fresh.skip(8).take(4).toList();
+    final bento = _bento();
+    final offers = cats.where(_isOffers).toList();
+    final gifts = cats.where(_isGifts).toList();
+
     return Scaffold(
-      appBar: const BrandHeader(),
-      body: loading
-          ? const Loading()
-          : error != null
-              ? ErrorRetry(error!, load)
-              : RefreshIndicator(
-                  color: RColors.brown,
-                  onRefresh: load,
-                  child: ListView(padding: const EdgeInsets.only(bottom: 24), children: [
-                    if (slides.isNotEmpty) HeroSlider(slides),
-                    if (s.announcements.isNotEmpty) AnnouncementBar(s.announcements),
-                    if (cats.isNotEmpty) ...[
-                      SectionTitle(s.t('تسوّق حسب القسم', 'Shop by section'), subtitle: s.t('اكتشف مجموعتنا المختارة من العطور الفاخرة', 'Discover our selection of fine perfumes')),
-                      SizedBox(
-                        height: 132,
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          itemCount: cats.length,
-                          separatorBuilder: (_, __) => const SizedBox(width: 14),
-                          itemBuilder: (_, i) => _CategoryCircle(cats[i]),
-                        ),
-                      ),
-                    ],
-                    if (fresh.isNotEmpty) ...[
-                      SectionTitle(s.t('اختيارات رويحه', 'Ruwaiha picks'), subtitle: s.t('وصل حديثًا إلى المتجر', 'New in store')),
-                      ProductGrid(fresh.take(8).toList()),
-                    ],
-                    if (sale.isNotEmpty) ...[
-                      SectionTitle(s.t('العروض', 'Offers')),
-                      ProductGrid(sale.take(8).toList()),
-                    ],
-                    const SizedBox(height: 18),
-                    Center(
-                      child: OutlinedButton(
-                        onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProductsScreen())),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: RColors.ink,
-                          side: const BorderSide(color: RColors.ink),
-                          minimumSize: const Size(180, 46),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                        ),
-                        child: Text(s.t('عرض كل المنتجات', 'View all products'), style: const TextStyle(fontWeight: FontWeight.w700)),
-                      ),
-                    ),
-                  ]),
-                ),
+      backgroundColor: RD.softCream,
+      body: RefreshIndicator(
+        color: RD.burgundy,
+        onRefresh: load,
+        child: ListView(
+          padding: EdgeInsets.zero,
+          physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
+          children: [
+            _Hero(items: hero),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 28, 20, 28),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                if (bento.isNotEmpty) ...[
+                  _Head(s.t('تسوّق حسب المجموعة', 'Shop by collection')),
+                  const SizedBox(height: 16),
+                  _Bento(bento),
+                  const SizedBox(height: 28),
+                ],
+                if (arrivals.isNotEmpty) ...[
+                  _Head(s.t('وصل حديثاً', 'New arrivals'), link: s.t('مشاهدة المزيد', 'See more'), onLink: () => _openAll(context)),
+                  const SizedBox(height: 12),
+                  _Grid(arrivals, badge: s.t('جديد', 'New')),
+                  const SizedBox(height: 28),
+                ],
+                if (offers.isNotEmpty) ...[
+                  _OffersBanner(offers.first),
+                  const SizedBox(height: 28),
+                ],
+                if (curated.isNotEmpty) ...[
+                  _Head(
+                    s.t('مختارات رويحه', 'Ruwaiha selections'),
+                    sub: s.t('توليفات استثنائية صُممت لأصحاب الذوق الرفيع', 'Exceptional blends for refined taste'),
+                    link: s.t('عرض الكل', 'View all'),
+                    onLink: () => _openAll(context),
+                    strongLink: true,
+                  ),
+                  const SizedBox(height: 12),
+                  _Grid(curated),
+                  const SizedBox(height: 28),
+                ],
+                if (gifts.isNotEmpty) _GiftBanner(gifts.first),
+              ]),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
 
-class _CategoryCircle extends StatelessWidget {
-  final Category c;
-  const _CategoryCircle(this.c);
+// ---------------------------------------------------------------- hero
+
+class _Hero extends StatefulWidget {
+  final List<Product> items;
+  const _Hero({required this.items});
+  @override
+  State<_Hero> createState() => _HeroState();
+}
+
+class _HeroState extends State<_Hero> {
+  final ctrl = PageController();
+  int i = 0;
+
+  @override
+  void dispose() {
+    ctrl.dispose();
+    super.dispose();
+  }
+
+  void go(int k) {
+    final n = widget.items.length;
+    if (n == 0 || !ctrl.hasClients) return;
+    ctrl.animateToPage((k % n + n) % n, duration: const Duration(milliseconds: 450), curve: Curves.easeOutCubic);
+  }
+
+  String _word(Product p) {
+    final en = '${p.raw['title_en'] ?? ''}'.replaceAll(RegExp(r'^[0-9\s]+'), '').trim();
+    if (en.isEmpty) return 'Ruwaiha';
+    return en[0].toUpperCase() + en.substring(1);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final count = context.watch<CartState>().count;
+    final top = MediaQuery.of(context).padding.top;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final items = widget.items;
+    final p = items.isEmpty ? null : items[i.clamp(0, items.length - 1)];
+
+    return ClipRRect(
+      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(36)),
+      child: Container(
+        decoration: const BoxDecoration(
+          gradient: RadialGradient(
+            center: Alignment(0.5, -0.4),
+            radius: 1.25,
+            colors: [Color(0xFF7D1029), Color(0xFF3E0712), Color(0xFF170207)],
+            stops: [0, .5, 1],
+          ),
+        ),
+        child: Stack(children: [
+          // light caustic and rings
+          const Positioned(
+            top: -64,
+            left: -48,
+            child: IgnorePointer(
+              child: SizedBox(
+                width: 320,
+                height: 320,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: RadialGradient(colors: [Color(0x40DC2626), Color(0x0D8B0000), Color(0x00000000)], stops: [0, .5, .8]),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          _ring(top: top + 100, right: -64, size: 384, opacity: .4),
+          _ring(top: top + 36, right: -32, size: 288, opacity: .25),
+          // editorial watermark word
+          if (p != null)
+            Positioned(
+              top: top + 92,
+              left: -16,
+              child: IgnorePointer(
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 400),
+                  child: Text(
+                    _word(p),
+                    key: ValueKey(p.id),
+                    softWrap: false,
+                    textDirection: TextDirection.ltr,
+                    style: GoogleFonts.playfairDisplay(
+                      fontSize: 136,
+                      fontStyle: FontStyle.italic,
+                      fontWeight: FontWeight.w400,
+                      height: .85,
+                      letterSpacing: -5,
+                      color: const Color(0x12FFF0EB),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          Column(children: [
+            SizedBox(height: top + 6),
+            // header: bag, brand, search
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Row(children: [
+                _IconBtn(
+                  label: s.t('السلة', 'Bag'),
+                  badge: count,
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CartScreen())),
+                  icon: Icons.shopping_bag_outlined,
+                ),
+                Expanded(
+                  child: GestureDetector(
+                    onLongPress: () => s.setLang(s.ar ? 'en' : 'ar'),
+                    child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      Text(AppConfig.appName, style: rf(12, weight: FontWeight.w300, color: const Color(0xCCF7F3EE), spacing: 1.5)),
+                      const SizedBox(width: 8),
+                      const _Monogram(size: 24, color: RD.cream),
+                      const SizedBox(width: 8),
+                      Text('RUWAIHA', style: rf(10, weight: FontWeight.w300, color: const Color(0xB3F7F3EE), spacing: 1.2)),
+                    ]),
+                  ),
+                ),
+                _IconBtn(
+                  label: s.t('بحث', 'Search'),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SearchScreen())),
+                  icon: Icons.search_rounded,
+                ),
+              ]),
+            ),
+            if (items.isNotEmpty) ...[
+              // bottle showcase
+              SizedBox(
+                height: 300,
+                child: PageView.builder(
+                  controller: ctrl,
+                  itemCount: items.length,
+                  onPageChanged: (v) => setState(() => i = v),
+                  itemBuilder: (_, k) => Center(
+                    child: GestureDetector(
+                      onTap: () => _openProduct(context, items[k]),
+                      child: Transform.rotate(
+                        angle: -12 * math.pi / 180,
+                        child: Container(
+                          width: 160,
+                          height: 256,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(24),
+                            boxShadow: const [BoxShadow(color: Color(0xD9000000), blurRadius: 35, offset: Offset(0, 25))],
+                          ),
+                          child: ClipRRect(borderRadius: BorderRadius.circular(24), child: NetImage(items[k].image)),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
+              // mini carousel selector
+              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                if (items.length > 1)
+                  _Chevron(icon: rtl ? Icons.chevron_right_rounded : Icons.chevron_left_rounded, label: s.t('السابق', 'Previous'), onTap: () => go(i - 1)),
+                for (int k = 0; k < items.length; k++)
+                  GestureDetector(
+                    onTap: () => go(k),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 250),
+                      margin: const EdgeInsets.symmetric(horizontal: 6),
+                      width: k == i ? 60 : 52,
+                      height: k == i ? 60 : 52,
+                      padding: EdgeInsets.all(k == i ? 3 : 5),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: k == i ? const Color(0x99000000) : const Color(0x66000000),
+                        border: Border.all(color: k == i ? const Color(0xE6FFFFFF) : const Color(0x33FFFFFF), width: k == i ? 2 : 1),
+                        boxShadow: k == i ? const [BoxShadow(color: Color(0x994C0519), blurRadius: 14, offset: Offset(0, 6))] : null,
+                      ),
+                      child: ClipOval(child: NetImage(items[k].image)),
+                    ),
+                  ),
+                if (items.length > 1)
+                  _Chevron(icon: rtl ? Icons.chevron_left_rounded : Icons.chevron_right_rounded, label: s.t('التالي', 'Next'), onTap: () => go(i + 1)),
+              ]),
+              const SizedBox(height: 16),
+              // add to cart + name and price
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 250),
+                  child: _HeroInfo(key: ValueKey(i), p: items[i.clamp(0, items.length - 1)]),
+                ),
+              ),
+              const SizedBox(height: 32),
+            ] else
+              const SizedBox(height: 40),
+          ]),
+        ]),
+      ),
+    );
+  }
+
+  Widget _ring({required double top, required double right, required double size, required double opacity}) {
+    return Positioned(
+      top: top,
+      right: right,
+      child: IgnorePointer(
+        child: Opacity(
+          opacity: opacity,
+          child: Transform.rotate(
+            angle: -25 * math.pi / 180,
+            child: Container(
+              width: size,
+              height: size,
+              decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: const Color(0x26FF788C), width: 1.5)),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HeroInfo extends StatelessWidget {
+  final Product p;
+  const _HeroInfo({super.key, required this.p});
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    return Row(children: [
+                    _AddPill(p),
+                    Container(width: 1, height: 40, margin: const EdgeInsets.symmetric(horizontal: 12), color: const Color(0x33FFFFFF)),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                        Text(p.title(s.ar),
+                            maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.end, style: rf(19, weight: FontWeight.w700, color: Colors.white, height: 1.3)),
+                        const SizedBox(height: 4),
+                        Wrap(spacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                          if (_size(p).isNotEmpty) Text(_size(p), style: rf(12, weight: FontWeight.w300, color: RD.stone300)),
+                          if (p.hasDiscount)
+                            Text(p.price.toStringAsFixed(3),
+                                style: rf(12, color: RD.stone400).copyWith(decoration: TextDecoration.lineThrough, decorationColor: RD.stone400)),
+                          Text.rich(TextSpan(children: [
+                            TextSpan(text: p.finalPrice.toStringAsFixed(3), style: rf(18, weight: FontWeight.w700, color: Colors.white, spacing: .5)),
+                            TextSpan(text: ' ${s.ar ? AppConfig.currencyAr : AppConfig.currencyEn}', style: rf(12, color: RD.stone300)),
+                          ])),
+                        ]),
+                      ]),
+                    ),
+                  ]);
+  }
+}
+
+class _IconBtn extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final int badge;
+  const _IconBtn({required this.icon, required this.label, required this.onTap, this.badge = 0});
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: label,
+      child: InkResponse(
+        onTap: onTap,
+        radius: 24,
+        child: SizedBox(
+          width: 44,
+          height: 44,
+          child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
+            Icon(icon, color: const Color(0xE6FFFFFF), size: 25),
+            if (badge > 0)
+              PositionedDirectional(
+                top: 4,
+                end: 2,
+                child: Container(
+                  constraints: const BoxConstraints(minWidth: 17),
+                  height: 17,
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  decoration: BoxDecoration(color: RD.pill, borderRadius: BorderRadius.circular(9)),
+                  alignment: Alignment.center,
+                  child: Text('$badge', style: rf(10, weight: FontWeight.w600, color: RD.burgundy)),
+                ),
+              ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+class _Chevron extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  const _Chevron({required this.icon, required this.label, required this.onTap});
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: label,
+      child: InkResponse(
+        onTap: onTap,
+        radius: 22,
+        child: Padding(padding: const EdgeInsets.all(6), child: Icon(icon, color: const Color(0x66FFFFFF), size: 20)),
+      ),
+    );
+  }
+}
+
+class _AddPill extends StatelessWidget {
+  final Product p;
+  const _AddPill(this.p);
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final ok = p.inStock;
+    final label = ok ? s.t('أضف للسلة', 'Add to bag') : (p.comingSoon ? s.t('قريبًا', 'Soon') : s.t('نفدت الكمية', 'Sold out'));
+    return Material(
+      color: ok ? RD.pill : const Color(0x33F8EFEA),
+      shape: const StadiumBorder(),
+      elevation: ok ? 3 : 0,
+      shadowColor: const Color(0x66000000),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: ok ? () => quickAdd(context, p) : null,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.shopping_bag_outlined, size: 19, color: ok ? RD.burgundy : const Color(0x99FFFFFF)),
+            const SizedBox(width: 8),
+            Text(label, style: rf(13.5, weight: FontWeight.w600, color: ok ? RD.burgundy : const Color(0x99FFFFFF), spacing: .3)),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// The Ruwaiha monogram from the design (a framed bottle with two pillars).
+class _Monogram extends StatelessWidget {
+  final double size;
+  final Color color;
+  const _Monogram({required this.size, required this.color});
+  @override
+  Widget build(BuildContext context) => CustomPaint(size: Size(size, size), painter: _MonogramPainter(color));
+}
+
+class _MonogramPainter extends CustomPainter {
+  final Color color;
+  _MonogramPainter(this.color);
+  @override
+  void paint(Canvas canvas, Size size) {
+    final k = size.width / 32;
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6 * k
+      ..strokeCap = StrokeCap.round;
+    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(7 * k, 5 * k, 18 * k, 22 * k), Radius.circular(3 * k)), paint);
+    canvas.drawLine(Offset(12 * k, 5 * k), Offset(12 * k, 22 * k), paint);
+    canvas.drawLine(Offset(20 * k, 5 * k), Offset(20 * k, 22 * k), paint);
+    canvas.drawLine(Offset(12 * k, 14 * k), Offset(20 * k, 14 * k), paint);
+    canvas.drawLine(Offset(12 * k, 9 * k), Offset(20 * k, 9 * k), paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _MonogramPainter old) => old.color != color;
+}
+
+// ---------------------------------------------------------------- sections
+
+class _Head extends StatelessWidget {
+  final String title;
+  final String? sub;
+  final String? link;
+  final VoidCallback? onLink;
+  final bool strongLink;
+  const _Head(this.title, {this.sub, this.link, this.onLink, this.strongLink = false});
   @override
   Widget build(BuildContext context) {
     final ar = context.watch<AppState>().ar;
-    return InkWell(
-      borderRadius: BorderRadius.circular(60),
-      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CategoryProductsScreen(category: c))),
-      child: SizedBox(
-        width: 92,
-        child: Column(children: [
-          Container(
-            width: 88,
-            height: 88,
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: RColors.line, width: 1.5), color: RColors.sandSoft),
-            child: ClipOval(child: NetImage(c.image)),
+    return Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title, style: rf(19, weight: FontWeight.w700, spacing: -.2)),
+          if (sub != null) ...[
+            const SizedBox(height: 2),
+            Text(sub!, style: rf(11.5, weight: FontWeight.w300, color: RD.stone500)),
+          ],
+        ]),
+      ),
+      if (link != null)
+        InkWell(
+          onTap: onLink,
+          borderRadius: BorderRadius.circular(8),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+            child: Text('$link ${ar ? '←' : '→'}',
+                style: rf(12, weight: strongLink ? FontWeight.w600 : FontWeight.w500, color: strongLink ? RD.burgundy : RD.stone500)),
           ),
-          const SizedBox(height: 8),
-          Text(c.title(ar), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: RColors.ink)),
+        ),
+    ]);
+  }
+}
+
+/// Two stacked tiles and one tall tile; the section pictures fill the tiles.
+class _Bento extends StatelessWidget {
+  final List<Category> c;
+  const _Bento(this.c);
+  @override
+  Widget build(BuildContext context) {
+    if (c.length == 1) return SizedBox(height: 200, child: _Tile(c[0]));
+    if (c.length == 2) {
+      return SizedBox(height: 220, child: Row(children: [Expanded(child: _Tile(c[1])), const SizedBox(width: 14), Expanded(child: _Tile(c[0]))]));
+    }
+    return SizedBox(
+      height: 340,
+      child: Row(children: [
+        Expanded(
+          child: Column(children: [
+            Expanded(child: _Tile(c[1])),
+            const SizedBox(height: 14),
+            Expanded(child: _Tile(c[2])),
+          ]),
+        ),
+        const SizedBox(width: 14),
+        Expanded(child: _Tile(c[0])),
+      ]),
+    );
+  }
+}
+
+class _Tile extends StatelessWidget {
+  final Category c;
+  const _Tile(this.c);
+  @override
+  Widget build(BuildContext context) {
+    final ar = context.watch<AppState>().ar;
+    return GestureDetector(
+      onTap: () => _openCategory(context, c),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: Stack(fit: StackFit.expand, children: [
+          Container(color: const Color(0xFF2C1D11), child: NetImage(c.image)),
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.bottomCenter,
+                end: Alignment.topCenter,
+                colors: [Color(0xCC000000), Color(0x33000000), Color(0x00000000)],
+                stops: [0, .5, 1],
+              ),
+            ),
+          ),
+          PositionedDirectional(
+            start: 16,
+            end: 16,
+            bottom: 16,
+            child: Row(children: [
+              Flexible(child: Text(c.title(ar), maxLines: 1, overflow: TextOverflow.ellipsis, style: rf(14, weight: FontWeight.w600, color: Colors.white, spacing: .3))),
+              const SizedBox(width: 8),
+              Text(ar ? '←' : '→', style: rf(12, color: Colors.white)),
+            ]),
+          ),
         ]),
       ),
     );
   }
 }
 
-/// The banners the store sets in its dashboard, with the same "discover now" button as the website.
-class HeroSlider extends StatefulWidget {
-  final List<Slide> slides;
-  const HeroSlider(this.slides, {super.key});
+class _Grid extends StatelessWidget {
+  final List<Product> items;
+  final String? badge;
+  const _Grid(this.items, {this.badge});
   @override
-  State<HeroSlider> createState() => _HeroSliderState();
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, box) {
+      final w = (box.maxWidth - 12) / 2;
+      return Wrap(spacing: 12, runSpacing: 12, children: [for (final p in items) SizedBox(width: w, child: _Card(p, badge: badge))]);
+    });
+  }
 }
 
-class _HeroSliderState extends State<HeroSlider> {
-  final ctrl = PageController();
-  int i = 0;
-  Timer? timer;
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.slides.length > 1) {
-      timer = Timer.periodic(const Duration(seconds: 5), (_) {
-        if (!ctrl.hasClients) return;
-        final next = (i + 1) % widget.slides.length;
-        ctrl.animateToPage(next, duration: const Duration(milliseconds: 500), curve: Curves.easeOut);
-      });
-    }
-  }
-
-  @override
-  void dispose() {
-    timer?.cancel();
-    ctrl.dispose();
-    super.dispose();
-  }
-
-  void open(Slide sl) {
-    if (sl.productId > 0) {
-      Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProductScreen(productId: sl.productId)));
-    } else if (sl.categoryId > 0) {
-      Navigator.of(context).push(MaterialPageRoute(builder: (_) => CategoryProductsScreen(categoryId: sl.categoryId)));
-    } else {
-      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProductsScreen()));
-    }
-  }
-
+/// Fragrance card from the design: square photo filling its frame, heart, badge, name, line, price and bag button.
+class _Card extends StatelessWidget {
+  final Product p;
+  final String? badge;
+  const _Card(this.p, {this.badge});
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
-    final h = MediaQuery.of(context).size.width * 1.05;
-    return SizedBox(
-      height: h.clamp(320.0, 560.0).toDouble(),
-      child: Stack(children: [
-        PageView.builder(
-          controller: ctrl,
-          itemCount: widget.slides.length,
-          onPageChanged: (v) => setState(() => i = v),
-          itemBuilder: (_, k) {
-            final sl = widget.slides[k];
-            return GestureDetector(
-              onTap: () => open(sl),
+    final wish = context.watch<WishlistState>();
+    final fav = s.signedIn && (wish.has(p.id) || (wish.ids.isEmpty && p.isFavourite));
+    final line = _size(p).isNotEmpty ? _size(p) : p.categoryTitle(s.ar);
+    return GestureDetector(
+      onTap: () => _openProduct(context, p),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xB3E7E5E4)),
+          boxShadow: const [BoxShadow(color: Color(0x0D000000), blurRadius: 2, offset: Offset(0, 1))],
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          AspectRatio(
+            aspectRatio: 1,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
               child: Stack(fit: StackFit.expand, children: [
-                NetImage(sl.isVideo && sl.poster.isNotEmpty ? sl.poster : sl.image),
-                const DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x00000000), Color(0x99000000)], stops: [.45, 1]),
+                Container(color: RD.stone100, child: NetImage(p.image)),
+                PositionedDirectional(
+                  top: 8,
+                  start: 8,
+                  child: Material(
+                    color: const Color(0xCCFFFFFF),
+                    shape: const CircleBorder(),
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: () => toggleWish(context, p.id),
+                      child: SizedBox(
+                        width: 28,
+                        height: 28,
+                        child: Icon(fav ? Icons.favorite : Icons.favorite_border, size: 16, color: fav ? RD.ruby : const Color(0xFF44403C)),
+                      ),
+                    ),
                   ),
                 ),
-                PositionedDirectional(
-                  start: 18,
-                  end: 18,
-                  bottom: 34,
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    if (sl.title(s.ar).isNotEmpty)
-                      Text(sl.title(s.ar), style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w800, height: 1.3)),
-                    if (sl.details(s.ar).isNotEmpty) ...[
-                      const SizedBox(height: 6),
-                      Text(sl.details(s.ar), maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 14, height: 1.6)),
-                    ],
-                    const SizedBox(height: 14),
-                    ElevatedButton.icon(
-                      onPressed: () => open(sl),
-                      style: darkButton(),
-                      icon: Icon(s.ar ? Icons.arrow_back_rounded : Icons.arrow_forward_rounded, size: 18),
-                      label: Text(s.t('اكتشف الآن', 'Discover now')),
+                if (p.hasDiscount || badge != null)
+                  PositionedDirectional(
+                    bottom: 8,
+                    end: 8,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(color: p.hasDiscount ? const Color(0xE6B45309) : const Color(0xE63B0813), borderRadius: BorderRadius.circular(20)),
+                      child: Text(p.hasDiscount ? s.t('خصم', 'Sale') : badge!, style: rf(9, weight: FontWeight.w500, color: Colors.white)),
                     ),
-                  ]),
-                ),
+                  ),
               ]),
-            );
-          },
-        ),
-        if (widget.slides.length > 1)
-          Positioned(
-            bottom: 12,
-            left: 0,
-            right: 0,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(widget.slides.length, (k) {
-                return AnimatedContainer(
-                  duration: const Duration(milliseconds: 250),
-                  margin: const EdgeInsets.symmetric(horizontal: 3),
-                  width: k == i ? 22 : 7,
-                  height: 7,
-                  decoration: BoxDecoration(color: k == i ? Colors.white : Colors.white54, borderRadius: BorderRadius.circular(8)),
-                );
-              }),
             ),
           ),
-      ]),
+          const SizedBox(height: 10),
+          Text(p.title(s.ar), maxLines: 1, overflow: TextOverflow.ellipsis, style: rf(13.5, weight: FontWeight.w700, color: RD.stone900, height: 1.35)),
+          const SizedBox(height: 2),
+          Text(line.isEmpty ? ' ' : line, maxLines: 1, overflow: TextOverflow.ellipsis, style: rf(11, color: RD.stone400)),
+          const SizedBox(height: 10),
+          Container(height: 1, color: RD.stone100),
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(
+              child: p.inStock
+                  ? Text.rich(TextSpan(children: [
+                      TextSpan(text: p.finalPrice.toStringAsFixed(3), style: rf(14, weight: FontWeight.w700, color: RD.stone900)),
+                      TextSpan(text: ' ${s.ar ? AppConfig.currencyAr : AppConfig.currencyEn}', style: rf(10, color: RD.stone500)),
+                    ]))
+                  : Text(p.comingSoon ? s.t('قريبًا', 'Soon') : s.t('نفدت الكمية', 'Sold out'), style: rf(12, color: RD.stone500)),
+            ),
+            if (p.inStock)
+              Material(
+                color: RD.stone100,
+                shape: const CircleBorder(),
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: () => quickAdd(context, p),
+                  child: const SizedBox(width: 32, height: 32, child: Icon(Icons.shopping_bag_outlined, size: 17, color: Color(0xFF44403C))),
+                ),
+              ),
+          ]),
+        ]),
+      ),
     );
   }
 }
 
-/// The brown moving bar under the banners; its text comes from the dashboard.
-class AnnouncementBar extends StatefulWidget {
-  final List<String> items;
-  const AnnouncementBar(this.items, {super.key});
-  @override
-  State<AnnouncementBar> createState() => _AnnouncementBarState();
-}
-
-class _AnnouncementBarState extends State<AnnouncementBar> with SingleTickerProviderStateMixin {
-  late final AnimationController ctrl;
-
-  @override
-  void initState() {
-    super.initState();
-    ctrl = AnimationController(vsync: this, duration: Duration(seconds: 8 + widget.items.join().length ~/ 6))..repeat();
-  }
-
-  @override
-  void dispose() {
-    ctrl.dispose();
-    super.dispose();
-  }
-
+class _OffersBanner extends StatelessWidget {
+  final Category c;
+  const _OffersBanner(this.c);
   @override
   Widget build(BuildContext context) {
-    final text = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (final t in widget.items) ...[
-          Text(t, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13.5)),
-          const Padding(padding: EdgeInsets.symmetric(horizontal: 18), child: Text('•', style: TextStyle(color: Color(0xCCFFFFFF)))),
-        ],
-      ],
-    );
-    return Container(
-      height: 42,
-      color: RColors.brown,
-      child: ClipRect(
-        child: LayoutBuilder(builder: (context, box) {
-          return AnimatedBuilder(
-            animation: ctrl,
-            builder: (_, child) {
-              return OverflowBox(
-                maxWidth: double.infinity,
-                alignment: AlignmentDirectional.centerStart,
-                child: FractionalTranslation(
-                  translation: Offset((Directionality.of(context) == TextDirection.rtl ? 1 : -1) * ctrl.value * .5, 0),
-                  child: child,
+    final s = context.watch<AppState>();
+    return GestureDetector(
+      onTap: () => _openCategory(context, c),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [RD.garnet, RD.burgundy, Color(0xFF120206)]),
+            border: Border.all(color: const Color(0x66881337)),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Stack(children: [
+            const Positioned(
+              top: -64,
+              left: -64,
+              child: SizedBox(
+                width: 176,
+                height: 176,
+                child: DecoratedBox(decoration: BoxDecoration(shape: BoxShape.circle, gradient: RadialGradient(colors: [Color(0x336B1024), Color(0x006B1024)]))),
+              ),
+            ),
+            const Positioned(
+              bottom: -64,
+              right: -64,
+              child: SizedBox(
+                width: 176,
+                height: 176,
+                child: DecoratedBox(decoration: BoxDecoration(shape: BoxShape.circle, gradient: RadialGradient(colors: [Color(0x1AD97706), Color(0x00D97706)]))),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: const Color(0x33FBBF24),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: const Color(0x4DFBBF24)),
+                  ),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Container(width: 6, height: 6, decoration: const BoxDecoration(color: Color(0xFFFBBF24), shape: BoxShape.circle)),
+                    const SizedBox(width: 6),
+                    Text(s.t('عروض رويحه', 'Ruwaiha offers'), style: rf(10, weight: FontWeight.w500, color: const Color(0xFFFDE68A))),
+                  ]),
                 ),
-              );
-            },
-            child: Row(mainAxisSize: MainAxisSize.min, children: [text, text, text, text]),
-          );
-        }),
+                const SizedBox(height: 16),
+                Text(c.title(s.ar), style: rf(18, weight: FontWeight.w700, color: Colors.white, height: 1.35)),
+                const SizedBox(height: 4),
+                Text(s.t('تصفّح العروض المتاحة الآن في المتجر.', 'Browse the offers available in the store now.'),
+                    style: rf(12, weight: FontWeight.w300, color: const Color(0xCCF7F3EE), height: 1.6)),
+                const SizedBox(height: 16),
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: RD.pill,
+                      borderRadius: BorderRadius.circular(20),
+                      boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 6, offset: Offset(0, 3))],
+                    ),
+                    child: Text('${s.t('اكتشف العرض', 'Discover')} ${s.ar ? '←' : '→'}', style: rf(12, weight: FontWeight.w600, color: RD.burgundy)),
+                  ),
+                ),
+              ]),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// Shown only when the store has a gifts section.
+class _GiftBanner extends StatelessWidget {
+  final Category c;
+  const _GiftBanner(this.c);
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    return GestureDetector(
+      onTap: () => _openCategory(context, c),
+      child: Container(
+        height: 110,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: RD.stone200),
+          gradient: const LinearGradient(begin: Alignment.centerRight, end: Alignment.centerLeft, colors: [Color(0xFFDED5CB), Color(0xFFEFE9E1)]),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Row(children: [
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(start: 20),
+              child: Text('${s.t('اكتشف الهدايا', 'Discover gifts')} ${s.ar ? '←' : '→'}', style: rf(15, weight: FontWeight.w700, color: RD.burgundy)),
+            ),
+          ),
+          SizedBox(width: 130, height: double.infinity, child: NetImage(c.image)),
+        ]),
       ),
     );
   }

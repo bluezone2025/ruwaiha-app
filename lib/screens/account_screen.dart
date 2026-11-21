@@ -54,7 +54,7 @@ class AccountScreen extends StatelessWidget {
           ),
         if (s.signedIn) ...[
           _Tile(Icons.receipt_long_outlined, s.t('طلباتي', 'My orders'), () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OrdersScreen()))),
-          _Tile(Icons.favorite_border, s.t('المفضلة', 'Favourites'), () => Shell.goTab(context, 3)),
+          _Tile(Icons.favorite_border, s.t('المفضلة', 'Favourites'), () => Shell.goTab(context, 2)),
         ],
         const SizedBox(height: 8),
         _Tile(Icons.language, s.t('اللغة: العربية', 'Language: English'), () => s.setLang(s.ar ? 'en' : 'ar')),

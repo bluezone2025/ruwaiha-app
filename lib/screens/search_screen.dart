@@ -61,7 +61,7 @@ class _SearchScreenState extends State<SearchScreen> {
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     return Scaffold(
-      appBar: BrandHeader(title: s.t('بحث', 'Search')),
+      appBar: BrandHeader(title: s.t('بحث', 'Search'), showBack: Navigator.of(context).canPop()),
       body: Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
