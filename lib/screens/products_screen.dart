@@ -7,6 +7,7 @@ import '../config.dart';
 import '../main.dart';
 import '../state/app_state.dart';
 import '../widgets/common.dart';
+import 'home_screen.dart';
 
 typedef PageFetcher = Future<List<Product>> Function(int page, int perPage, String? sort);
 
@@ -71,6 +72,73 @@ class _PagedProductsState extends State<PagedProducts> {
     if (mounted) setState(() => busy = false);
   }
 
+  String sortLabel(AppState s) {
+    switch (sort) {
+      case 'min_max':
+        return s.t('السعر: من الأقل', 'Price: low to high');
+      case 'max_min':
+        return s.t('السعر: من الأعلى', 'Price: high to low');
+      default:
+        return s.t('ترتيب', 'Sort');
+    }
+  }
+
+  /// Sort options in a sheet that slides up from the bottom.
+  Future<void> pickSort(BuildContext context) async {
+    final s = context.read<AppState>();
+    final current = sort ?? '';
+    final opts = [
+      ('', s.t('الأحدث', 'Newest'), Icons.schedule_rounded),
+      ('min_max', s.t('السعر: من الأقل إلى الأعلى', 'Price: low to high'), Icons.trending_up_rounded),
+      ('max_min', s.t('السعر: من الأعلى إلى الأقل', 'Price: high to low'), Icons.trending_down_rounded),
+    ];
+    final v = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.white,
+      showDragHandle: true,
+      useSafeArea: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(s.t('ترتيب حسب', 'Sort by'), style: rf(18, weight: FontWeight.w700)),
+          const SizedBox(height: 16),
+          for (final o in opts)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: InkWell(
+                onTap: () => Navigator.of(ctx).pop(o.$1),
+                borderRadius: BorderRadius.circular(16),
+                child: Container(
+                  height: 58,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  decoration: BoxDecoration(
+                    color: o.$1 == current ? const Color(0x0A6B1024) : Colors.white,
+                    border: Border.all(color: o.$1 == current ? RD.ruby : RD.stone200, width: o.$1 == current ? 1.4 : 1),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Row(children: [
+                    Icon(o.$3, size: 20, color: o.$1 == current ? RD.ruby : RD.stone500),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(o.$2,
+                          style: rf(14.5, weight: o.$1 == current ? FontWeight.w600 : FontWeight.w400, color: o.$1 == current ? RD.ruby : RD.charcoal)),
+                    ),
+                    Icon(o.$1 == current ? Icons.check_circle_rounded : Icons.radio_button_unchecked,
+                        size: 22, color: o.$1 == current ? RD.ruby : RD.stone300),
+                  ]),
+                ),
+              ),
+            ),
+        ]),
+      ),
+    );
+    if (v != null && v != current) {
+      sort = v.isEmpty ? null : v;
+      reset();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
@@ -88,24 +156,16 @@ class _PagedProductsState extends State<PagedProducts> {
             child: Row(children: [
               Text(s.t('${items.length} منتج', '${items.length} products'), style: const TextStyle(color: RColors.muted, fontSize: 13)),
               const Spacer(),
-              PopupMenuButton<String>(
-                initialValue: sort ?? '',
-                onSelected: (v) {
-                  sort = v.isEmpty ? null : v;
-                  reset();
-                },
-                itemBuilder: (_) => [
-                  PopupMenuItem(value: '', child: Text(s.t('الأحدث', 'Newest'))),
-                  PopupMenuItem(value: 'min_max', child: Text(s.t('السعر: من الأقل', 'Price: low to high'))),
-                  PopupMenuItem(value: 'max_min', child: Text(s.t('السعر: من الأعلى', 'Price: high to low'))),
-                ],
+              InkWell(
+                onTap: () => pickSort(context),
+                borderRadius: BorderRadius.circular(20),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                  decoration: BoxDecoration(border: Border.all(color: RColors.line), borderRadius: BorderRadius.circular(12)),
-                  child: Row(children: [
-                    const Icon(Icons.swap_vert_rounded, size: 18, color: RColors.ink),
-                    const SizedBox(width: 4),
-                    Text(s.t('ترتيب', 'Sort'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  decoration: BoxDecoration(border: Border.all(color: RD.stone200), borderRadius: BorderRadius.circular(20), color: Colors.white),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    const Icon(Icons.tune_rounded, size: 17, color: RD.charcoal),
+                    const SizedBox(width: 6),
+                    Text(sortLabel(s), style: rf(12.5, weight: FontWeight.w600)),
                   ]),
                 ),
               ),

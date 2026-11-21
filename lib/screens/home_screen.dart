@@ -35,9 +35,9 @@ class RD {
   static const Color stone900 = Color(0xFF1C1917);
 }
 
-/// Alexandria, the font of the design.
+/// Text style in the app font (FF Shamel Sans One for Arabic, Jost for English, set in the theme).
 TextStyle rf(double size, {FontWeight weight = FontWeight.w400, Color color = RD.charcoal, double? height, double? spacing}) =>
-    GoogleFonts.alexandria(fontSize: size, fontWeight: weight, color: color, height: height, letterSpacing: spacing);
+    TextStyle(fontSize: size, fontWeight: weight, color: color, height: height, letterSpacing: spacing);
 
 void _openProduct(BuildContext context, Product p) {
   Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProductScreen(productId: p.id, preview: p)));
@@ -279,10 +279,9 @@ class _HeroState extends State<_Hero> {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               child: Row(children: [
                 _IconBtn(
-                  label: s.t('السلة', 'Bag'),
-                  badge: count,
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CartScreen())),
-                  icon: Icons.shopping_bag_outlined,
+                  label: s.t('بحث', 'Search'),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SearchScreen())),
+                  icon: Icons.search_rounded,
                 ),
                 Expanded(
                   child: GestureDetector(
@@ -297,9 +296,10 @@ class _HeroState extends State<_Hero> {
                   ),
                 ),
                 _IconBtn(
-                  label: s.t('بحث', 'Search'),
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SearchScreen())),
-                  icon: Icons.search_rounded,
+                  label: s.t('السلة', 'Bag'),
+                  badge: count,
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CartScreen())),
+                  icon: Icons.shopping_bag_outlined,
                 ),
               ]),
             ),
@@ -402,12 +402,10 @@ class _HeroInfo extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     return Row(children: [
-                    _AddPill(p),
-                    Container(width: 1, height: 40, margin: const EdgeInsets.symmetric(horizontal: 12), color: const Color(0x33FFFFFF)),
                     Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text(p.title(s.ar),
-                            maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.end, style: rf(19, weight: FontWeight.w700, color: Colors.white, height: 1.3)),
+                            maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.start, style: rf(19, weight: FontWeight.w700, color: Colors.white, height: 1.3)),
                         const SizedBox(height: 4),
                         Wrap(spacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
                           if (_size(p).isNotEmpty) Text(_size(p), style: rf(12, weight: FontWeight.w300, color: RD.stone300)),
@@ -421,6 +419,8 @@ class _HeroInfo extends StatelessWidget {
                         ]),
                       ]),
                     ),
+                    Container(width: 1, height: 40, margin: const EdgeInsets.symmetric(horizontal: 12), color: const Color(0x33FFFFFF)),
+                    _AddPill(p),
                   ]);
   }
 }
@@ -587,11 +587,13 @@ class _Bento extends StatelessWidget {
   Widget build(BuildContext context) {
     if (c.length == 1) return SizedBox(height: 200, child: _Tile(c[0]));
     if (c.length == 2) {
-      return SizedBox(height: 220, child: Row(children: [Expanded(child: _Tile(c[1])), const SizedBox(width: 14), Expanded(child: _Tile(c[0]))]));
+      return SizedBox(height: 220, child: Row(children: [Expanded(child: _Tile(c[0])), const SizedBox(width: 14), Expanded(child: _Tile(c[1]))]));
     }
     return SizedBox(
       height: 340,
       child: Row(children: [
+        Expanded(child: _Tile(c[0])),
+        const SizedBox(width: 14),
         Expanded(
           child: Column(children: [
             Expanded(child: _Tile(c[1])),
@@ -599,8 +601,6 @@ class _Bento extends StatelessWidget {
             Expanded(child: _Tile(c[2])),
           ]),
         ),
-        const SizedBox(width: 14),
-        Expanded(child: _Tile(c[0])),
       ]),
     );
   }
