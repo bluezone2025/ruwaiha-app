@@ -29,6 +29,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/icon/
+    - assets/fonts/
 
 flutter_launcher_icons:
   android: true
