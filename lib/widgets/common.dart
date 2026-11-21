@@ -5,8 +5,10 @@ import 'package:provider/provider.dart';
 import '../api/api_client.dart';
 import '../api/models.dart';
 import '../config.dart';
+import '../fonts.dart';
 import '../screens/product_screen.dart';
 import '../state/app_state.dart';
+import 'effects.dart';
 
 class NetImage extends StatelessWidget {
   final String url;
@@ -77,84 +79,87 @@ class PriceText extends StatelessWidget {
   }
 }
 
-/// Product card as on the website: beige image box, heart, category, name, price, brown "add to cart".
+/// Product card: the photo fills the top of the card edge to edge (no frame behind it),
+/// heart on the photo, name, price and a round bag button.
 class ProductCard extends StatelessWidget {
   final Product p;
-  const ProductCard(this.p, {super.key});
+  final String? badge;
+  const ProductCard(this.p, {super.key, this.badge});
 
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     final wish = context.watch<WishlistState>();
     final fav = s.signedIn && (wish.has(p.id) || (wish.ids.isEmpty && p.isFavourite));
-    return InkWell(
-      borderRadius: BorderRadius.circular(14),
-      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProductScreen(productId: p.id, preview: p))),
-      child: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: RColors.line),
-        ),
-        padding: const EdgeInsets.all(8),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          AspectRatio(
-            aspectRatio: 1,
-            child: Stack(children: [
-              Positioned.fill(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: Container(color: RColors.sandSoft, child: NetImage(p.image, fit: BoxFit.contain)),
-                ),
-              ),
-              PositionedDirectional(
-                top: 6,
-                end: 6,
-                child: _RoundIcon(
-                  icon: fav ? Icons.favorite : Icons.favorite_border,
-                  color: fav ? RColors.sale : RColors.ink,
-                  onTap: () => toggleWish(context, p.id),
-                ),
-              ),
-              if (p.hasDiscount)
+    final label = p.hasDiscount ? s.t('خصم', 'Sale') : badge;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: const [BoxShadow(color: Color(0x0F3B0813), blurRadius: 18, offset: Offset(0, 8))],
+      ),
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProductScreen(productId: p.id, preview: p))),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Expanded(
+              child: Stack(fit: StackFit.expand, children: [
+                Hero(tag: 'p-${p.id}', child: NetImage(p.image)),
+                if (!p.inStock) const ColoredBox(color: Color(0x66FFFFFF)),
                 PositionedDirectional(
-                  top: 6,
-                  start: 6,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(color: RColors.sale, borderRadius: BorderRadius.circular(20)),
-                    child: Text(s.t('خصم', 'Sale'), style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+                  top: 8,
+                  start: 8,
+                  child: _RoundIcon(
+                    icon: fav ? Icons.favorite : Icons.favorite_border,
+                    color: fav ? RColors.brown : RColors.ink,
+                    onTap: () => toggleWish(context, p.id),
                   ),
                 ),
-            ]),
-          ),
-          const SizedBox(height: 8),
-          if (p.categoryTitle(s.ar).isNotEmpty)
-            Text(p.categoryTitle(s.ar), style: const TextStyle(fontSize: 11.5, color: RColors.muted), maxLines: 1, overflow: TextOverflow.ellipsis),
-          Text(p.title(s.ar), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: RColors.ink, height: 1.35)),
-          const Spacer(),
-          PriceText(p, size: 14.5),
-          const SizedBox(height: 8),
-          SizedBox(
-            width: double.infinity,
-            height: 38,
-            child: ElevatedButton.icon(
-              onPressed: p.inStock ? () => quickAdd(context, p) : null,
-              icon: const Icon(Icons.shopping_bag_outlined, size: 17),
-              label: Text(p.inStock ? s.t('أضف للسلة', 'Add to cart') : (p.comingSoon ? s.t('قريبًا', 'Soon') : s.t('نفدت الكمية', 'Sold out')),
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: RColors.brown,
-                foregroundColor: Colors.white,
-                disabledBackgroundColor: const Color(0xFFE7DDD2),
-                disabledForegroundColor: RColors.muted,
-                elevation: 0,
-                padding: EdgeInsets.zero,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              ),
+                if (label != null)
+                  PositionedDirectional(
+                    top: 11,
+                    end: 10,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                      decoration: BoxDecoration(color: p.hasDiscount ? RColors.sale : RColors.brownDark, borderRadius: BorderRadius.circular(20)),
+                      child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w600)),
+                    ),
+                  ),
+              ]),
             ),
-          ),
-        ]),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                SizedBox(
+                  height: 38,
+                  child: Text(p.title(s.ar), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: RColors.ink, height: 1.4)),
+                ),
+                const SizedBox(height: 6),
+                Row(children: [
+                  Expanded(
+                    child: p.inStock
+                        ? PriceText(p, size: 14)
+                        : Text(p.comingSoon ? s.t('قريبًا', 'Soon') : s.t('نفدت الكمية', 'Sold out'), style: const TextStyle(fontSize: 12.5, color: RColors.muted)),
+                  ),
+                  if (p.inStock)
+                    Builder(
+                      builder: (btn) => Pressable(
+                        onTap: () => quickAdd(btn, p),
+                        child: Container(
+                          width: 34,
+                          height: 34,
+                          decoration: const BoxDecoration(color: RColors.brown, shape: BoxShape.circle),
+                          child: const Icon(Icons.shopping_bag_outlined, size: 17, color: Colors.white),
+                        ),
+                      ),
+                    ),
+                ]),
+              ]),
+            ),
+          ]),
+        ),
       ),
     );
   }
@@ -168,10 +173,9 @@ class _RoundIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white,
+      color: const Color(0xE6FFFFFF),
       shape: const CircleBorder(),
-      elevation: 1,
-      child: InkWell(customBorder: const CircleBorder(), onTap: onTap, child: Padding(padding: const EdgeInsets.all(6), child: Icon(icon, size: 18, color: color))),
+      child: InkWell(customBorder: const CircleBorder(), onTap: onTap, child: Padding(padding: const EdgeInsets.all(6), child: Icon(icon, size: 17, color: color))),
     );
   }
 }
@@ -187,10 +191,10 @@ class ProductGrid extends StatelessWidget {
     return GridView.builder(
       shrinkWrap: shrink,
       physics: shrink ? const NeverScrollableScrollPhysics() : null,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       itemCount: products.length,
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: 0.52),
-      itemBuilder: (_, i) => ProductCard(products[i]),
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, mainAxisSpacing: 14, crossAxisSpacing: 12, childAspectRatio: 0.6),
+      itemBuilder: (_, i) => Reveal(index: i % 6, child: ProductCard(products[i])),
     );
   }
 }
@@ -202,8 +206,12 @@ Future<void> quickAdd(BuildContext context, Product p) async {
   }
   final s = context.read<AppState>();
   try {
+    final from = CartFx.rectOf(context);
     final msg = await context.read<CartState>().add(p.id);
-    if (context.mounted) toast(context, msg.isNotEmpty ? msg : s.t('تمت الإضافة إلى السلة', 'Added to cart'));
+    if (context.mounted) {
+      CartFx.celebrate(context, p.image, from: from);
+      toast(context, msg.isNotEmpty ? msg : s.t('تمت الإضافة إلى السلة', 'Added to cart'), icon: Icons.shopping_bag_outlined);
+    }
   } on ApiException catch (e) {
     if (context.mounted) toast(context, e.message, error: true);
   } catch (_) {
@@ -224,14 +232,21 @@ Future<void> toggleWish(BuildContext context, int productId) async {
   } catch (_) {}
 }
 
-void toast(BuildContext context, String msg, {bool error = false}) {
+void toast(BuildContext context, String msg, {bool error = false, IconData? icon}) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(
-      content: Text(msg),
-      backgroundColor: error ? RColors.sale : RColors.dark,
+      content: Row(children: [
+        Icon(icon ?? (error ? Icons.error_outline_rounded : Icons.check_circle_outline_rounded), color: Colors.white, size: 20),
+        const SizedBox(width: 10),
+        Expanded(child: Text(msg, style: AppFonts.style(size: 13.5, weight: FontWeight.w500, color: Colors.white))),
+      ]),
+      backgroundColor: error ? RColors.sale : RColors.brownDark,
       behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      elevation: 0,
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+      duration: const Duration(milliseconds: 2200),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
     ));
 }
 
@@ -286,18 +301,28 @@ ButtonStyle darkButton() => ElevatedButton.styleFrom(
       backgroundColor: RColors.dark,
       foregroundColor: Colors.white,
       elevation: 0,
-      minimumSize: const Size(140, 48),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+      minimumSize: const Size(140, 52),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      textStyle: AppFonts.style(size: 15, weight: FontWeight.w600),
     );
 
 ButtonStyle brownButton() => ElevatedButton.styleFrom(
       backgroundColor: RColors.brown,
       foregroundColor: Colors.white,
+      disabledBackgroundColor: const Color(0xFFD9CFC7),
       elevation: 0,
-      minimumSize: const Size(140, 50),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+      minimumSize: const Size(140, 54),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      textStyle: AppFonts.style(size: 15, weight: FontWeight.w600),
+    );
+
+/// Outlined companion button (same font, burgundy outline).
+ButtonStyle lineButton() => OutlinedButton.styleFrom(
+      foregroundColor: RColors.ink,
+      side: const BorderSide(color: RColors.line, width: 1.2),
+      minimumSize: const Size(140, 52),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      textStyle: AppFonts.style(size: 14.5, weight: FontWeight.w600),
     );
 
 InputDecoration field(String label, {IconData? icon}) => InputDecoration(
@@ -305,8 +330,8 @@ InputDecoration field(String label, {IconData? icon}) => InputDecoration(
       prefixIcon: icon == null ? null : Icon(icon, color: RColors.muted),
       filled: true,
       fillColor: Colors.white,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: RColors.line)),
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: RColors.line)),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: RColors.brown, width: 1.4)),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: RColors.line)),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: RColors.line)),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: RColors.brown, width: 1.3)),
     );

@@ -12,6 +12,7 @@ import 'screens/home_screen.dart';
 import 'screens/wishlist_screen.dart';
 import 'state/app_state.dart';
 import 'widgets/common.dart';
+import 'widgets/effects.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -33,6 +34,7 @@ class RuwaihaApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
+    AppFonts.ar = s.ar;
     final font = AppFonts.family(s.ar);
     final base = ThemeData(
       useMaterial3: true,
@@ -40,6 +42,11 @@ class RuwaihaApp extends StatelessWidget {
       scaffoldBackgroundColor: RColors.bg,
       fontFamily: font,
       fontFamilyFallback: AppFonts.fallback(s.ar),
+      // Smooth sliding pages on both platforms (with swipe-back on iPhone).
+      pageTransitionsTheme: const PageTransitionsTheme(builders: {
+        TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+      }),
     );
     return MaterialApp(
       title: AppConfig.appName,
@@ -70,13 +77,24 @@ class Splash extends StatelessWidget {
   const Splash({super.key});
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
-      backgroundColor: RColors.sand,
-      body: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        SizedBox(width: 180, height: 90, child: NetImage(AppConfig.logoUrl, fit: BoxFit.contain)),
-        SizedBox(height: 24),
-        SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 2.4, color: RColors.brown)),
-      ])),
+    return Scaffold(
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: RadialGradient(center: Alignment(0.5, -0.4), radius: 1.3, colors: [Color(0xFF7D1029), Color(0xFF3E0712), Color(0xFF170207)], stops: [0, .5, 1]),
+        ),
+        child: Center(
+          child: Reveal(
+            offset: 14,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text(AppConfig.appName, style: rf(40, weight: FontWeight.w300, color: RD.cream)),
+              const SizedBox(height: 6),
+              Text('RUWAIHA', style: rf(12, weight: FontWeight.w300, color: const Color(0xB3F7F3EE), spacing: 6)),
+              const SizedBox(height: 34),
+              const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 1.6, color: Color(0xCCF7F3EE))),
+            ]),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -116,7 +134,8 @@ class _ShellState extends State<Shell> {
     ];
     return Scaffold(
       backgroundColor: tab == 0 ? RD.softCream : RColors.bg,
-      body: IndexedStack(index: tab, children: pages),
+      // Only the visible tab takes part in photo transitions (the same product can sit in two tabs).
+      body: IndexedStack(index: tab, children: [for (int i = 0; i < pages.length; i++) TickerMode(enabled: i == tab, child: HeroMode(enabled: i == tab, child: pages[i]))]),
       bottomNavigationBar: Container(
         color: tab == 0 ? RD.softCream : RColors.bg,
         child: SafeArea(
@@ -222,10 +241,12 @@ class BrandHeader extends StatelessWidget implements PreferredSizeWidget {
                       child: SizedBox(height: 44, width: 130, child: NetImage(s.logoUrl, fit: BoxFit.contain)),
                     ),
             ),
-            _CircleBtn(
-              icon: Icons.shopping_bag_outlined,
-              badge: count,
-              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CartScreen())),
+            CartTarget(
+              child: _CircleBtn(
+                icon: Icons.shopping_bag_outlined,
+                badge: count,
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CartScreen())),
+              ),
             ),
             const SizedBox(width: 14),
           ]),

@@ -15,17 +15,17 @@ class AppConfig {
   static const bool onlinePayment = false;
 }
 
-/// Colours taken from the website (ruwaihakw.com).
+/// App colours: the burgundy identity of the new design (names kept so every screen follows it).
 class RColors {
-  static const Color brown = Color(0xFF997654); // top bar, buttons, marquee
-  static const Color brownDark = Color(0xFF7A5C40);
-  static const Color sand = Color(0xFFFEEDDB); // header
-  static const Color sandSoft = Color(0xFFFBF5EE); // image backgrounds
-  static const Color ink = Color(0xFF1C1C1C); // titles
-  static const Color text = Color(0xFF2B2F38);
-  static const Color muted = Color(0xFF8A8178);
-  static const Color line = Color(0xFFEDE3D8);
-  static const Color bg = Color(0xFFFFFFFF);
-  static const Color dark = Color(0xFF1E1E1E); // dark buttons
+  static const Color brown = Color(0xFF6B1024); // ruby: buttons, accents
+  static const Color brownDark = Color(0xFF3B0813); // burgundy
+  static const Color sand = Color(0xFFF7F3EE); // cream header
+  static const Color sandSoft = Color(0xFFFAF7F2); // soft cream
+  static const Color ink = Color(0xFF1A1817); // titles
+  static const Color text = Color(0xFF3A3A3A);
+  static const Color muted = Color(0xFF8A817A);
+  static const Color line = Color(0xFFEBE6DD); // stone hairlines
+  static const Color bg = Color(0xFFFAF7F2);
+  static const Color dark = Color(0xFF1A1817); // dark buttons
   static const Color sale = Color(0xFFB4442E);
 }

@@ -8,6 +8,7 @@ import '../main.dart';
 import '../state/app_state.dart';
 import '../widgets/common.dart';
 import 'home_screen.dart';
+import '../widgets/effects.dart';
 
 typedef PageFetcher = Future<List<Product>> Function(int page, int perPage, String? sort);
 
@@ -142,7 +143,7 @@ class _PagedProductsState extends State<PagedProducts> {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
-    if (items.isEmpty && busy) return const Loading();
+    if (items.isEmpty && busy) return const GridSkeleton();
     if (items.isEmpty && error != null) return ErrorRetry(error == 'x' ? s.t('تعذر التحميل', 'Could not load') : error!, reset);
     if (items.isEmpty) return EmptyState(icon: Icons.inventory_2_outlined, title: s.t('لا توجد منتجات هنا حاليًا', 'No products here yet'));
     return RefreshIndicator(
@@ -173,14 +174,14 @@ class _PagedProductsState extends State<PagedProducts> {
           ),
         ),
         SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
           sliver: SliverGrid(
-            delegate: SliverChildBuilderDelegate((_, i) => ProductCard(items[i]), childCount: items.length),
+            delegate: SliverChildBuilderDelegate((_, i) => Reveal(index: i % 6, child: ProductCard(items[i])), childCount: items.length),
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: MediaQuery.of(context).size.width >= 600 ? 3 : 2,
               mainAxisSpacing: 12,
               crossAxisSpacing: 12,
-              childAspectRatio: 0.52,
+              childAspectRatio: 0.6,
             ),
           ),
         ),

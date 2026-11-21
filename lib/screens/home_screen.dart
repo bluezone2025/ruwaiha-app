@@ -3,12 +3,14 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../api/api_client.dart';
 import '../api/models.dart';
 import '../config.dart';
 import '../state/app_state.dart';
 import '../widgets/common.dart';
+import '../widgets/effects.dart';
 import 'cart_screen.dart';
 import 'category_products_screen.dart';
 import 'product_screen.dart';
@@ -67,6 +69,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   List<Category> cats = [];
   List<Product> fresh = [];
+  List<Slide> ads = [];
   bool loading = true;
   String? error;
 
@@ -86,6 +89,10 @@ class _HomeScreenState extends State<HomeScreen> {
       final d = r['data'] ?? {};
       cats = asList(d['categories']).map(Category.new).toList();
       fresh = asList(d['new_products']).map(Product.new).toList();
+      // Featured banners the store sets in the dashboard outside the top slider (e.g. "after products").
+      final extra = asList(d['sliders']).map(Slide.new).where((x) => '${x.raw['placement'] ?? ''}' != 'hero' && (x.image.isNotEmpty || x.poster.isNotEmpty)).toList();
+      extra.sort((a, b) => ('${a.raw['display_device']}' == 'mobile' ? 0 : 1).compareTo('${b.raw['display_device']}' == 'mobile' ? 0 : 1));
+      ads = extra;
     } on ApiException catch (e) {
       error = e.message;
     } catch (_) {
@@ -116,7 +123,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
-    if (loading) return const Scaffold(backgroundColor: RD.softCream, body: Loading());
+    if (loading) return const Scaffold(backgroundColor: RD.softCream, body: _HomeSkeleton());
     if (error != null) return Scaffold(backgroundColor: RD.softCream, body: SafeArea(child: ErrorRetry(error!, load)));
 
     final hero = fresh.take(4).toList();
@@ -140,9 +147,9 @@ class _HomeScreenState extends State<HomeScreen> {
               padding: const EdgeInsets.fromLTRB(20, 28, 20, 28),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 if (bento.isNotEmpty) ...[
-                  _Head(s.t('تسوّق حسب المجموعة', 'Shop by collection')),
+                  Reveal(child: _Head(s.t('تسوّق حسب المجموعة', 'Shop by collection'))),
                   const SizedBox(height: 16),
-                  _Bento(bento),
+                  Reveal(index: 1, child: _Bento(bento)),
                   const SizedBox(height: 28),
                 ],
                 if (arrivals.isNotEmpty) ...[
@@ -152,7 +159,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   const SizedBox(height: 28),
                 ],
                 if (offers.isNotEmpty) ...[
-                  _OffersBanner(offers.first),
+                  Reveal(child: _OffersBanner(offers.first)),
                   const SizedBox(height: 28),
                 ],
                 if (curated.isNotEmpty) ...[
@@ -165,6 +172,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   const SizedBox(height: 12),
                   _Grid(curated),
+                  const SizedBox(height: 28),
+                ],
+                if (ads.isNotEmpty) ...[
+                  Reveal(child: _FeaturedAd(ads.first)),
                   const SizedBox(height: 28),
                 ],
                 if (gifts.isNotEmpty) _GiftBanner(gifts.first),
@@ -295,11 +306,13 @@ class _HeroState extends State<_Hero> {
                     ]),
                   ),
                 ),
-                _IconBtn(
-                  label: s.t('السلة', 'Bag'),
-                  badge: count,
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CartScreen())),
-                  icon: Icons.shopping_bag_outlined,
+                CartTarget(
+                  child: _IconBtn(
+                    label: s.t('السلة', 'Bag'),
+                    badge: count,
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CartScreen())),
+                    icon: Icons.shopping_bag_outlined,
+                  ),
                 ),
               ]),
             ),
@@ -652,98 +665,138 @@ class _Grid extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, box) {
       final w = (box.maxWidth - 12) / 2;
-      return Wrap(spacing: 12, runSpacing: 12, children: [for (final p in items) SizedBox(width: w, child: _Card(p, badge: badge))]);
+      return Wrap(spacing: 12, runSpacing: 14, children: [
+        for (int k = 0; k < items.length; k++)
+          SizedBox(width: w, height: w * 1.62, child: Reveal(index: k, child: ProductCard(items[k], badge: badge))),
+      ]);
     });
   }
 }
 
-/// Fragrance card from the design: square photo filling its frame, heart, badge, name, line, price and bag button.
-class _Card extends StatelessWidget {
-  final Product p;
-  final String? badge;
-  const _Card(this.p, {this.badge});
+/// Featured banner from the dashboard (sliders placed outside the top hero), shown near the end of the home page.
+class _FeaturedAd extends StatelessWidget {
+  final Slide ad;
+  const _FeaturedAd(this.ad);
+
+  Future<void> _open(BuildContext context) async {
+    final type = '${ad.raw['type'] ?? ''}';
+    final link = ad.link.trim();
+    final video = '${ad.raw['video_url'] ?? ''}'.trim();
+    if (ad.productId > 0) {
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProductScreen(productId: ad.productId)));
+    } else if (ad.categoryId > 0) {
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => CategoryProductsScreen(categoryId: ad.categoryId)));
+    } else if (link.startsWith('http') && type == 'external_link') {
+      await launchUrl(Uri.parse(link), mode: LaunchMode.externalApplication);
+    } else if (ad.isVideo && video.startsWith('http')) {
+      await launchUrl(Uri.parse(video), mode: LaunchMode.externalApplication);
+    } else {
+      _openAll(context);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
-    final wish = context.watch<WishlistState>();
-    final fav = s.signedIn && (wish.has(p.id) || (wish.ids.isEmpty && p.isFavourite));
-    final line = _size(p).isNotEmpty ? _size(p) : p.categoryTitle(s.ar);
-    return GestureDetector(
-      onTap: () => _openProduct(context, p),
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xB3E7E5E4)),
-          boxShadow: const [BoxShadow(color: Color(0x0D000000), blurRadius: 2, offset: Offset(0, 1))],
-        ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-          AspectRatio(
-            aspectRatio: 1,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: Stack(fit: StackFit.expand, children: [
-                Container(color: RD.stone100, child: NetImage(p.image)),
-                PositionedDirectional(
-                  top: 8,
-                  start: 8,
-                  child: Material(
-                    color: const Color(0xCCFFFFFF),
-                    shape: const CircleBorder(),
-                    child: InkWell(
-                      customBorder: const CircleBorder(),
-                      onTap: () => toggleWish(context, p.id),
-                      child: SizedBox(
-                        width: 28,
-                        height: 28,
-                        child: Icon(fav ? Icons.favorite : Icons.favorite_border, size: 16, color: fav ? RD.ruby : const Color(0xFF44403C)),
-                      ),
-                    ),
-                  ),
-                ),
-                if (p.hasDiscount || badge != null)
-                  PositionedDirectional(
-                    bottom: 8,
-                    end: 8,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                      decoration: BoxDecoration(color: p.hasDiscount ? const Color(0xE6B45309) : const Color(0xE63B0813), borderRadius: BorderRadius.circular(20)),
-                      child: Text(p.hasDiscount ? s.t('خصم', 'Sale') : badge!, style: rf(9, weight: FontWeight.w500, color: Colors.white)),
-                    ),
-                  ),
-              ]),
-            ),
-          ),
-          const SizedBox(height: 10),
-          Text(p.title(s.ar), maxLines: 1, overflow: TextOverflow.ellipsis, style: rf(13.5, weight: FontWeight.w700, color: RD.stone900, height: 1.35)),
-          const SizedBox(height: 2),
-          Text(line.isEmpty ? ' ' : line, maxLines: 1, overflow: TextOverflow.ellipsis, style: rf(11, color: RD.stone400)),
-          const SizedBox(height: 10),
-          Container(height: 1, color: RD.stone100),
-          const SizedBox(height: 8),
-          Row(children: [
-            Expanded(
-              child: p.inStock
-                  ? Text.rich(TextSpan(children: [
-                      TextSpan(text: p.finalPrice.toStringAsFixed(3), style: rf(14, weight: FontWeight.w700, color: RD.stone900)),
-                      TextSpan(text: ' ${s.ar ? AppConfig.currencyAr : AppConfig.currencyEn}', style: rf(10, color: RD.stone500)),
-                    ]))
-                  : Text(p.comingSoon ? s.t('قريبًا', 'Soon') : s.t('نفدت الكمية', 'Sold out'), style: rf(12, color: RD.stone500)),
-            ),
-            if (p.inStock)
-              Material(
-                color: RD.stone100,
-                shape: const CircleBorder(),
-                child: InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: () => quickAdd(context, p),
-                  child: const SizedBox(width: 32, height: 32, child: Icon(Icons.shopping_bag_outlined, size: 17, color: Color(0xFF44403C))),
+    final title = ad.title(s.ar);
+    final details = ad.details(s.ar);
+    return Pressable(
+      onTap: () => _open(context),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(22),
+        child: AspectRatio(
+          aspectRatio: 4 / 3,
+          child: Stack(fit: StackFit.expand, children: [
+            NetImage(ad.isVideo && ad.poster.isNotEmpty ? ad.poster : ad.image),
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.bottomCenter,
+                  end: Alignment.topCenter,
+                  colors: [Color(0xE624040B), Color(0x6624040B), Color(0x0024040B)],
+                  stops: [0, .45, 1],
                 ),
               ),
+            ),
+            PositionedDirectional(
+              top: 14,
+              start: 14,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(color: const Color(0x33FFFFFF), borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0x55FFFFFF))),
+                child: Text(s.t('مميز', 'Featured'), style: rf(10.5, weight: FontWeight.w500, color: Colors.white)),
+              ),
+            ),
+            if (ad.isVideo)
+              Center(
+                child: Container(
+                  width: 58,
+                  height: 58,
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0x33FFFFFF), border: Border.all(color: const Color(0xAAFFFFFF), width: 1.5)),
+                  child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 34),
+                ),
+              ),
+            PositionedDirectional(
+              start: 18,
+              end: 18,
+              bottom: 18,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                if (title.isNotEmpty) Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: rf(20, weight: FontWeight.w700, color: Colors.white, height: 1.3)),
+                if (details.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(details, maxLines: 2, overflow: TextOverflow.ellipsis, style: rf(12.5, weight: FontWeight.w300, color: const Color(0xDDFFFFFF), height: 1.5)),
+                ],
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  decoration: BoxDecoration(color: RD.pill, borderRadius: BorderRadius.circular(20)),
+                  child: Text('${s.t('اكتشف الآن', 'Discover now')} ${s.ar ? '←' : '→'}', style: rf(12.5, weight: FontWeight.w600, color: RD.burgundy)),
+                ),
+              ]),
+            ),
           ]),
-        ]),
+        ),
       ),
+    );
+  }
+}
+
+/// Placeholder while the home page loads.
+class _HomeSkeleton extends StatelessWidget {
+  const _HomeSkeleton();
+  @override
+  Widget build(BuildContext context) {
+    final top = MediaQuery.of(context).padding.top;
+    return SingleChildScrollView(
+      physics: const NeverScrollableScrollPhysics(),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Container(
+          height: top + 520,
+          decoration: const BoxDecoration(
+            gradient: RadialGradient(center: Alignment(0.5, -0.4), radius: 1.25, colors: [Color(0xFF7D1029), Color(0xFF3E0712), Color(0xFF170207)], stops: [0, .5, 1]),
+            borderRadius: BorderRadius.vertical(bottom: Radius.circular(36)),
+          ),
+          child: Center(
+            child: Shimmer(
+              child: Container(width: 160, height: 256, decoration: BoxDecoration(color: const Color(0x22FFFFFF), borderRadius: BorderRadius.circular(24))),
+            ),
+          ),
+        ),
+        Shimmer(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const SkeletonBox(width: 180, height: 18, radius: 8),
+              const SizedBox(height: 16),
+              Row(children: const [
+                Expanded(child: SkeletonBox(height: 200, radius: 16)),
+                SizedBox(width: 14),
+                Expanded(child: SkeletonBox(height: 200, radius: 16)),
+              ]),
+            ]),
+          ),
+        ),
+      ]),
     );
   }
 }

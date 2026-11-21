@@ -7,6 +7,7 @@ import '../config.dart';
 import '../main.dart';
 import '../state/app_state.dart';
 import '../widgets/common.dart';
+import '../widgets/effects.dart';
 import 'category_products_screen.dart';
 
 class CategoriesScreen extends StatefulWidget {
@@ -48,7 +49,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     return Scaffold(
       appBar: BrandHeader(title: s.t('الأقسام', 'Sections')),
       body: loading
-          ? const Loading()
+          ? const GridSkeleton()
           : error != null
               ? ErrorRetry(error == 'x' ? s.t('تعذر التحميل', 'Could not load') : error!, load)
               : RefreshIndicator(
@@ -57,20 +58,40 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                   child: GridView.builder(
                     padding: const EdgeInsets.all(16),
                     itemCount: cats.length,
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 14, crossAxisSpacing: 14, childAspectRatio: .86),
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 14, crossAxisSpacing: 14, childAspectRatio: .8),
                     itemBuilder: (_, i) {
                       final c = cats[i];
-                      return InkWell(
-                        borderRadius: BorderRadius.circular(18),
-                        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CategoryProductsScreen(category: c))),
-                        child: Container(
-                          decoration: BoxDecoration(color: RColors.sandSoft, borderRadius: BorderRadius.circular(18), border: Border.all(color: RColors.line)),
-                          padding: const EdgeInsets.all(10),
-                          child: Column(children: [
-                            Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(14), child: NetImage(c.image, width: double.infinity))),
-                            const SizedBox(height: 10),
-                            Text(c.title(s.ar), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: RColors.ink)),
-                          ]),
+                      return Reveal(
+                        index: i,
+                        child: Pressable(
+                          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CategoryProductsScreen(category: c))),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(20),
+                            child: Stack(fit: StackFit.expand, children: [
+                              NetImage(c.image),
+                              const DecoratedBox(
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.bottomCenter,
+                                    end: Alignment.topCenter,
+                                    colors: [Color(0xCC000000), Color(0x22000000), Color(0x00000000)],
+                                    stops: [0, .5, 1],
+                                  ),
+                                ),
+                              ),
+                              PositionedDirectional(
+                                start: 14,
+                                end: 14,
+                                bottom: 14,
+                                child: Row(children: [
+                                  Expanded(
+                                    child: Text(c.title(s.ar), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Colors.white)),
+                                  ),
+                                  Text(s.ar ? '←' : '→', style: const TextStyle(color: Colors.white)),
+                                ]),
+                              ),
+                            ]),
+                          ),
                         ),
                       );
                     },

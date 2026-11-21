@@ -23,9 +23,23 @@ if [ ! -f assets/icon/app_icon.png ]; then
 fi
 [ -f assets/icon/app_icon_fg.png ] || cp assets/icon/app_icon.png assets/icon/app_icon_fg.png
 
-# 4) packages + icons
+# 4) fonts with every weight: Jost (English) and Alexandria (Arabic until the Shamel files are added)
+fetch_font() { # $1 = Google Fonts family query, $2 = folder under assets/gfonts
+  mkdir -p "assets/gfonts/$2"
+  touch "assets/gfonts/$2/.keep"
+  if ls "assets/gfonts/$2"/*.ttf >/dev/null 2>&1; then return 0; fi
+  css=$(curl -fsSL "https://fonts.googleapis.com/css2?family=$1" || true)
+  for u in $(echo "$css" | grep -o 'https://fonts.gstatic.com/[^)]*\.ttf' | sort -u); do
+    curl -fsSL "$u" -o "assets/gfonts/$2/$(basename "$u")" || true
+  done
+  echo "Fonts in assets/gfonts/$2: $(ls "assets/gfonts/$2" | grep -c ttf || true)"
+}
+fetch_font "Jost:wght@300;400;500;600;700" en
+fetch_font "Alexandria:wght@300;400;500;600;700" ar
+
+# 5) packages + icons
 flutter pub get
-dart run flutter_launcher_icons || echo "Icons skipped"
+dart run flutter_launcher_icons || echo "Icons skipped: add assets/icon/app_icon.png (1024x1024 PNG)"
 
 echo
 echo "Ready. Try it:   flutter run"

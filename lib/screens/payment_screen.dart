@@ -143,11 +143,17 @@ class OrderDoneScreen extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.all(28),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Container(
+              TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: 1),
+                duration: const Duration(milliseconds: 900),
+                curve: Curves.elasticOut,
+                builder: (_, v, c) => Transform.scale(scale: v, child: c),
+                child: Container(
                 width: 96,
                 height: 96,
                 decoration: BoxDecoration(color: ok ? const Color(0xFFE7F6EC) : const Color(0xFFFBEAE6), shape: BoxShape.circle),
                 child: Icon(ok ? Icons.check_rounded : Icons.error_outline_rounded, size: 52, color: ok ? const Color(0xFF15803D) : RColors.sale),
+                ),
               ),
               const SizedBox(height: 20),
               Text(

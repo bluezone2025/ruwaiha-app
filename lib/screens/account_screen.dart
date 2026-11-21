@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:html/parser.dart' as html_parser;
+import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -8,6 +10,7 @@ import '../config.dart';
 import '../main.dart';
 import '../state/app_state.dart';
 import '../widgets/common.dart';
+import '../widgets/effects.dart';
 import 'auth_screens.dart';
 
 class AccountScreen extends StatelessWidget {
@@ -18,8 +21,6 @@ class AccountScreen extends StatelessWidget {
     final s = context.watch<AppState>();
     final u = s.user ?? {};
     final name = '${u['name'] ?? ''}';
-    final wa = s.settingText(['whatsapp', 'whatsapp_number', 'phone', 'mobile']).replaceAll(RegExp(r'[^0-9]'), '');
-    final mail = s.settingText(['email', 'contact_email']);
     return Scaffold(
       appBar: BrandHeader(title: s.t('حسابي', 'My account')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
@@ -58,11 +59,11 @@ class AccountScreen extends StatelessWidget {
         ],
         const SizedBox(height: 8),
         _Tile(Icons.language, s.t('اللغة: العربية', 'Language: English'), () => s.setLang(s.ar ? 'en' : 'ar')),
+        _Tile(Icons.support_agent_rounded, s.t('تواصل معنا', 'Contact us'), () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ContactScreen()))),
         _Tile(Icons.info_outline, s.t('من نحن', 'About us'), () => openInfo(context, 'about', s.t('من نحن', 'About us'))),
         _Tile(Icons.privacy_tip_outlined, s.t('سياسة الخصوصية', 'Privacy policy'), () => openInfo(context, 'privacy_policy', s.t('سياسة الخصوصية', 'Privacy policy'))),
         _Tile(Icons.description_outlined, s.t('الشروط والأحكام', 'Terms & conditions'), () => openInfo(context, 'terms', s.t('الشروط والأحكام', 'Terms & conditions'))),
-        if (wa.isNotEmpty) _Tile(Icons.chat_outlined, s.t('تواصل معنا عبر واتساب', 'Chat on WhatsApp'), () => launchUrl(Uri.parse('https://wa.me/$wa'), mode: LaunchMode.externalApplication)),
-        if (mail.isNotEmpty) _Tile(Icons.mail_outline, s.t('راسلنا', 'Email us'), () => launchUrl(Uri.parse('mailto:$mail'))),
+        _Tile(Icons.assignment_return_outlined, s.t('سياسة الاستبدال والاسترجاع', 'Returns & refunds'), () => openInfo(context, 'returns', s.t('سياسة الاستبدال والاسترجاع', 'Returns & refunds'))),
         if (s.signedIn) ...[
           const SizedBox(height: 8),
           _Tile(Icons.logout_rounded, s.t('تسجيل الخروج', 'Sign out'), () async {
@@ -75,7 +76,7 @@ class AccountScreen extends StatelessWidget {
           _Tile(Icons.person_remove_outlined, s.t('حذف الحساب', 'Delete account'), () => confirmDelete(context), danger: true),
         ],
         const SizedBox(height: 24),
-        Center(child: Text('${AppConfig.appName} · ruwaihakw.com', style: const TextStyle(color: RColors.muted, fontSize: 12))),
+        const Center(child: Text(AppConfig.appName, style: TextStyle(color: RColors.muted, fontSize: 12))),
       ]),
     );
   }
@@ -128,16 +129,23 @@ class _Tile extends StatelessWidget {
           child: Icon(icon, color: danger ? RColors.sale : RColors.brown, size: 20),
         ),
         title: Text(text, style: TextStyle(fontWeight: FontWeight.w700, color: c, fontSize: 14.5)),
-        trailing: const Icon(Icons.chevron_right_rounded, color: RColors.muted),
+        trailing: Icon(Directionality.of(context) == TextDirection.rtl ? Icons.chevron_left_rounded : Icons.chevron_right_rounded, color: RColors.muted),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
     );
   }
 }
 
-/// Store pages (about, privacy, terms) from the dashboard; falls back to the website page.
+/// Store pages (about, privacy, terms, returns) shown inside the app.
 Future<void> openInfo(BuildContext context, String type, String title) async {
   Navigator.of(context).push(MaterialPageRoute(builder: (_) => InfoScreen(type: type, title: title)));
+}
+
+/// One block of a store page: a heading, a paragraph or a list item.
+class _Block {
+  final String kind; // h | p | li
+  final String text;
+  const _Block(this.kind, this.text);
 }
 
 class InfoScreen extends StatefulWidget {
@@ -148,8 +156,16 @@ class InfoScreen extends StatefulWidget {
 }
 
 class _InfoScreenState extends State<InfoScreen> {
-  String? text;
-  bool loading = true;
+  List<_Block> blocks = [];
+  bool loading = true, failed = false;
+
+  static const pages = {
+    // page path, then the content areas to read (alternatives separated by |).
+    'about': ['/aboutUs', '.wf-about-story, .wf-about-values|main'],
+    'privacy_policy': ['/privacy-policy', '.legal-v2__body|main'],
+    'terms': ['/terms-and-conditions', '.legal-v2__body|main'],
+    'returns': ['/returns-and-refunds', '.legal-v2__body|main'],
+  };
 
   @override
   void initState() {
@@ -157,30 +173,38 @@ class _InfoScreenState extends State<InfoScreen> {
     load();
   }
 
+  /// Reads the page the store edits in its dashboard and turns it into native text (no browser).
   Future<void> load() async {
+    setState(() {
+      loading = true;
+      failed = false;
+    });
     final ar = context.read<AppState>().ar;
-    final tries = {
-      'about': ['About Us', 'About us', 'about', 'about_us', 'aboutUs'],
-      'privacy_policy': ['Privacy Policy', 'Privacy policy', 'privacy_policy', 'privacy'],
-      'terms': ['Terms and Conditions', 'Terms & Conditions', 'Terms', 'terms', 'terms_conditions'],
-    }[widget.type]!;
-    for (final t in tries) {
-      try {
-        final r = await ApiClient.instance.get('/info/${Uri.encodeComponent(t)}');
-        final d = r['data'];
-        String body = '';
-        if (d is Map) {
-          final mm = d['info'] is Map ? d['info'] as Map : d;
-          body = '${(ar ? (mm['content_ar'] ?? mm['details_ar'] ?? mm['description_ar'] ?? mm['text_ar']) : (mm['content_en'] ?? mm['details_en'] ?? mm['description_en'] ?? mm['text_en'])) ?? mm['content'] ?? mm['details'] ?? mm['description'] ?? ''}';
-        } else if (d is String) {
-          body = d;
+    final page = pages[widget.type]!;
+    try {
+      final r = await http.get(Uri.parse('${AppConfig.siteUrl}${page[0]}'), headers: {'Accept': 'text/html', 'Accept-Language': ar ? 'ar' : 'en'});
+      final doc = html_parser.parse(r.body);
+      doc.querySelectorAll('script, style, noscript, header, footer, nav, form, button, svg').forEach((e) => e.remove());
+      final out = <_Block>[];
+      final seen = <String>{};
+      for (final sel in page[1].split('|')) {
+        final roots = doc.querySelectorAll(sel.trim());
+        if (roots.isEmpty) continue;
+        for (final root in roots) {
+          for (final e in root.querySelectorAll('h1, h2, h3, h4, p, li')) {
+            final t = e.text.replaceAll(RegExp(r'\s+'), ' ').trim();
+            if (t.length < 2 || seen.contains(t) || t == widget.title) continue;
+            if (e.querySelectorAll('p, li').isNotEmpty) continue;
+            seen.add(t);
+            final tag = e.localName ?? 'p';
+            out.add(_Block(tag.startsWith('h') ? 'h' : (tag == 'li' ? 'li' : 'p'), t));
+          }
         }
-        body = stripHtml(body);
-        if (body.isNotEmpty) {
-          text = body;
-          break;
-        }
-      } catch (_) {}
+        if (out.isNotEmpty) break;
+      }
+      blocks = out;
+    } catch (_) {
+      failed = true;
     }
     if (mounted) setState(() => loading = false);
   }
@@ -188,18 +212,136 @@ class _InfoScreenState extends State<InfoScreen> {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
+    final empty = blocks.isEmpty || blocks.every((b) => b.text.contains('سيتم إضافة') || b.text.toLowerCase().contains('will be added'));
     return Scaffold(
       appBar: BrandHeader(showBack: true, title: widget.title),
       body: loading
-          ? const Loading()
-          : text == null
-              ? EmptyState(
-                  icon: Icons.open_in_new_rounded,
-                  title: s.t('الصفحة متاحة على موقعنا', 'This page is on our website'),
-                  button: s.t('فتح الموقع', 'Open website'),
-                  onTap: () => launchUrl(Uri.parse(AppConfig.siteUrl), mode: LaunchMode.externalApplication),
-                )
-              : SingleChildScrollView(padding: const EdgeInsets.all(20), child: Text(text!, style: const TextStyle(fontSize: 15, height: 1.9))),
+          ? const GridSkeleton(count: 2)
+          : failed
+              ? ErrorRetry(s.t('تعذر تحميل الصفحة', 'Could not load the page'), load)
+              : empty
+                  ? EmptyState(
+                      icon: Icons.hourglass_empty_rounded,
+                      title: s.t('سيتم نشر محتوى هذه الصفحة قريبًا.\nلأي استفسار يسعدنا تواصلك معنا.', 'This page will be published soon.\nFor any question, contact us.'),
+                      button: s.t('تواصل معنا', 'Contact us'),
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ContactScreen())),
+                    )
+                  : ListView(padding: const EdgeInsets.fromLTRB(22, 22, 22, 40), children: [
+                      for (int i = 0; i < blocks.length; i++)
+                        Reveal(
+                          index: i,
+                          child: Padding(
+                            padding: EdgeInsets.only(top: blocks[i].kind == 'h' && i > 0 ? 18 : 0, bottom: 8),
+                            child: blocks[i].kind == 'li'
+                                ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                    const Padding(padding: EdgeInsets.only(top: 9), child: CircleAvatar(radius: 3, backgroundColor: RColors.brown)),
+                                    const SizedBox(width: 10),
+                                    Expanded(child: Text(blocks[i].text, style: const TextStyle(fontSize: 14.5, height: 1.85, color: RColors.text))),
+                                  ])
+                                : Text(
+                                    blocks[i].text,
+                                    style: blocks[i].kind == 'h'
+                                        ? const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: RColors.ink, height: 1.5)
+                                        : const TextStyle(fontSize: 14.5, height: 1.9, color: RColors.text),
+                                  ),
+                          ),
+                        ),
+                    ]),
+    );
+  }
+}
+
+/// Contact page inside the app: phone, WhatsApp, email and social accounts from the dashboard settings.
+class ContactScreen extends StatelessWidget {
+  const ContactScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    String digits(String v) => v.replaceAll(RegExp(r'[^0-9]'), '');
+    final phone = digits(s.settingText(['phone', 'mobile']));
+    var wa = digits(s.settingText(['whatsapp', 'whatsapp_number']));
+    if (wa.isEmpty) wa = phone;
+    if (wa.length == 8) wa = '965$wa';
+    final mail = s.settingText(['email', 'contact_email']);
+    final insta = s.settingText(['instagram_link']);
+    final snap = s.settingText(['snapchat_link']);
+    final x = s.settingText(['twitter_link']);
+    final address = s.settingText(['address']);
+    final rows = <(IconData, String, String, Uri)>[
+      if (wa.isNotEmpty) (Icons.chat_rounded, s.t('واتساب', 'WhatsApp'), '+$wa', Uri.parse('https://wa.me/$wa')),
+      if (phone.isNotEmpty) (Icons.call_rounded, s.t('اتصال', 'Call'), phone, Uri.parse('tel:$phone')),
+      if (mail.isNotEmpty) (Icons.mail_rounded, s.t('البريد الإلكتروني', 'Email'), mail, Uri.parse('mailto:$mail')),
+      if (insta.startsWith('http')) (Icons.camera_alt_rounded, 'Instagram', insta.replaceAll(RegExp(r'^https?://(www\.)?'), ''), Uri.parse(insta)),
+      if (snap.startsWith('http')) (Icons.chat_bubble_rounded, 'Snapchat', snap.replaceAll(RegExp(r'^https?://(www\.)?'), ''), Uri.parse(snap)),
+      if (x.startsWith('http')) (Icons.alternate_email_rounded, 'X', x.replaceAll(RegExp(r'^https?://(www\.)?'), ''), Uri.parse(x)),
+    ];
+    return Scaffold(
+      appBar: BrandHeader(showBack: true, title: s.t('تواصل معنا', 'Contact us')),
+      body: ListView(padding: const EdgeInsets.all(18), children: [
+        Reveal(
+          child: Container(
+            padding: const EdgeInsets.all(22),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(24),
+              gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF24040B), Color(0xFF3B0813), Color(0xFF6B1024)]),
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Icon(Icons.support_agent_rounded, color: Color(0xFFF7F3EE), size: 34),
+              const SizedBox(height: 12),
+              Text(s.t('يسعدنا تواصلك معنا', 'We are happy to hear from you'), style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 6),
+              Text(s.t('لأي استفسار عن منتج أو طلب، تواصل معنا وسنرد عليك في أقرب وقت.', 'For any question about a product or an order, reach us and we will reply soon.'),
+                  style: const TextStyle(color: Color(0xCCF7F3EE), fontSize: 13.5, height: 1.7, fontWeight: FontWeight.w300)),
+            ]),
+          ),
+        ),
+        const SizedBox(height: 16),
+        for (int i = 0; i < rows.length; i++)
+          Reveal(
+            index: i + 1,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Material(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(18),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(18),
+                  onTap: () => launchUrl(rows[i].$4, mode: LaunchMode.externalApplication),
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Row(children: [
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(color: const Color(0x0F6B1024), borderRadius: BorderRadius.circular(14)),
+                        child: Icon(rows[i].$1, color: RColors.brown, size: 21),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(rows[i].$2, style: const TextStyle(fontWeight: FontWeight.w600, color: RColors.ink, fontSize: 14.5)),
+                          const SizedBox(height: 2),
+                          Text(rows[i].$3, maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr, style: const TextStyle(color: RColors.muted, fontSize: 12.5)),
+                        ]),
+                      ),
+                      Icon(s.ar ? Icons.chevron_left_rounded : Icons.chevron_right_rounded, color: RColors.muted),
+                    ]),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        if (address.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Row(children: [
+              const Icon(Icons.location_on_outlined, color: RColors.muted, size: 18),
+              const SizedBox(width: 6),
+              Text(address, style: const TextStyle(color: RColors.muted, fontSize: 13)),
+            ]),
+          ),
+      ]),
     );
   }
 }
