@@ -31,20 +31,21 @@ def android_manifest():
 
 SIGN_KTS = '''
 // Release signing: Codemagic variables first, then android/key.properties (see BUILD.md)
-val keyProps = java.util.Properties().apply {
-    val f = rootProject.file("key.properties")
-    if (f.exists()) f.inputStream().use { load(it) }
+val keyProps: Map<String, String> = rootProject.file("key.properties").let { f ->
+    if (f.exists()) f.readLines().filter { it.contains("=") && !it.trimStart().startsWith("#") }
+        .associate { it.substringBefore("=").trim() to it.substringAfter("=").trim() }
+    else emptyMap()
 }
-val releaseStore: String? = System.getenv("CM_KEYSTORE_PATH") ?: keyProps.getProperty("storeFile")
+val releaseStore: String? = System.getenv("CM_KEYSTORE_PATH") ?: keyProps["storeFile"]
 '''
 
 SIGN_KTS_BLOCK = '''    signingConfigs {
         create("release") {
             if (releaseStore != null) {
                 storeFile = file(releaseStore!!)
-                storePassword = System.getenv("CM_KEYSTORE_PASSWORD") ?: keyProps.getProperty("storePassword")
-                keyAlias = System.getenv("CM_KEY_ALIAS") ?: keyProps.getProperty("keyAlias")
-                keyPassword = System.getenv("CM_KEY_PASSWORD") ?: keyProps.getProperty("keyPassword")
+                storePassword = System.getenv("CM_KEYSTORE_PASSWORD") ?: keyProps["storePassword"]
+                keyAlias = System.getenv("CM_KEY_ALIAS") ?: keyProps["keyAlias"]
+                keyPassword = System.getenv("CM_KEY_PASSWORD") ?: keyProps["keyPassword"]
             }
         }
     }
