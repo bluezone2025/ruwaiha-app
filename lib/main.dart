@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
 import 'config.dart';
+import 'fonts.dart';
 import 'screens/account_screen.dart';
 import 'screens/cart_screen.dart';
 import 'screens/categories_screen.dart';
@@ -13,8 +13,9 @@ import 'screens/wishlist_screen.dart';
 import 'state/app_state.dart';
 import 'widgets/common.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await AppFonts.load();
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(statusBarColor: Colors.transparent, statusBarIconBrightness: Brightness.light));
   runApp(MultiProvider(
     providers: [
@@ -32,10 +33,13 @@ class RuwaihaApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
+    final font = AppFonts.family(s.ar);
     final base = ThemeData(
       useMaterial3: true,
       colorScheme: ColorScheme.fromSeed(seedColor: RColors.brown, primary: RColors.brown, surface: Colors.white),
       scaffoldBackgroundColor: RColors.bg,
+      fontFamily: font,
+      fontFamilyFallback: AppFonts.fallback(s.ar),
     );
     return MaterialApp(
       title: AppConfig.appName,
@@ -48,13 +52,13 @@ class RuwaihaApp extends StatelessWidget {
         GlobalCupertinoLocalizations.delegate,
       ],
       theme: base.copyWith(
-        textTheme: GoogleFonts.cairoTextTheme(base.textTheme).apply(bodyColor: RColors.text, displayColor: RColors.ink),
+        textTheme: base.textTheme.apply(bodyColor: RColors.text, displayColor: RColors.ink),
         appBarTheme: AppBarTheme(
           backgroundColor: RColors.sand,
           foregroundColor: RColors.ink,
           elevation: 0,
           centerTitle: true,
-          titleTextStyle: GoogleFonts.cairo(color: RColors.ink, fontSize: 17, fontWeight: FontWeight.w800),
+          titleTextStyle: TextStyle(fontFamily: font, fontFamilyFallback: AppFonts.fallback(s.ar), color: RColors.ink, fontSize: 17, fontWeight: FontWeight.w800),
         ),
       ),
       home: s.ready ? const Shell() : const Splash(),
@@ -103,12 +107,12 @@ class _ShellState extends State<Shell> {
     final s = context.watch<AppState>();
     // Tabs: 0 home, 1 collection (sections), 2 favourites, 3 account. Search opens from the home header.
     final pages = const [HomeScreen(), CategoriesScreen(), WishlistScreen(), AccountScreen()];
-    // Drawn in the design's order (account first), so in Arabic it reads account ... home from right to left.
+    // Home first: on the right in Arabic, on the left in English.
     final items = [
-      (3, Icons.person_outline, Icons.person, s.t('حسابي', 'Account')),
-      (2, Icons.favorite_border, Icons.favorite, s.t('المفضلة', 'Favourites')),
-      (1, Icons.inventory_2_outlined, Icons.inventory_2, s.t('المجموعة', 'Collection')),
       (0, Icons.home_outlined, Icons.home_rounded, s.t('الرئيسية', 'Home')),
+      (1, Icons.inventory_2_outlined, Icons.inventory_2, s.t('المجموعة', 'Collection')),
+      (2, Icons.favorite_border, Icons.favorite, s.t('المفضلة', 'Favourites')),
+      (3, Icons.person_outline, Icons.person, s.t('حسابي', 'Account')),
     ];
     return Scaffold(
       backgroundColor: tab == 0 ? RD.softCream : RColors.bg,
