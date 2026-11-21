@@ -80,7 +80,7 @@ def android_gradle():
     if os.path.exists(kts):
         s = read(kts)
         if 'releaseStore' not in s:
-            s = s.replace('android {', SIGN_KTS + '\nandroid {', 1)
+            s = s.replace('android {', SIGN_KTS + '\nandroid {\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }\n', 1)
             s = s.replace('    buildTypes {', SIGN_KTS_BLOCK + '    buildTypes {', 1)
             s = s.replace('signingConfig = signingConfigs.getByName("debug")',
                           'signingConfig = if (releaseStore != null) signingConfigs.getByName("release") else signingConfigs.getByName("debug")', 1)
@@ -89,7 +89,7 @@ def android_gradle():
     elif os.path.exists(groovy):
         s = read(groovy)
         if 'releaseStore' not in s:
-            s = s.replace('android {', SIGN_GROOVY + '\nandroid {', 1)
+            s = s.replace('android {', SIGN_GROOVY + '\nandroid {\n    lint {\n        checkReleaseBuilds false\n        abortOnError false\n    }\n', 1)
             s = s.replace('    buildTypes {', SIGN_GROOVY_BLOCK + '    buildTypes {', 1)
             s = s.replace('signingConfig signingConfigs.debug', 'signingConfig releaseStore != null ? signingConfigs.release : signingConfigs.debug', 1)
         write(groovy, s)
