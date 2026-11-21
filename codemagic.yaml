@@ -1,0 +1,43 @@
+# Codemagic builds both apps in the cloud (no Mac needed) and can upload them to the stores.
+# One-time setup in Codemagic (see BUILD.md):
+#   - Teams > Integrations > Developer Portal: connect your App Store Connect API key, name it "ruwaiha_asc"
+#   - Code signing identities > Android keystores: upload your keystore with reference name "ruwaiha_keystore"
+#   - (optional) Google Play service account JSON in an environment group "google_play" as GCLOUD_SERVICE_ACCOUNT_CREDENTIALS
+workflows:
+  ruwaiha-release:
+    name: Ruwaiha release (iOS + Android)
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: ruwaiha_asc
+    environment:
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+      android_signing:
+        - ruwaiha_keystore
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.ruwaihakw.ruwaiha
+      groups:
+        - google_play
+    scripts:
+      - name: Prepare project
+        script: bash tool/setup.sh
+      - name: Set up iOS signing
+        script: xcode-project use-profiles
+      - name: Build Android (AAB)
+        script: flutter build appbundle --release --build-number=$((BUILD_NUMBER + 1))
+      - name: Build iOS (IPA)
+        script: flutter build ipa --release --build-number=$((BUILD_NUMBER + 1)) --export-options-plist=/Users/builder/export_options.plist
+    artifacts:
+      - build/app/outputs/bundle/release/*.aab
+      - build/ios/ipa/*.ipa
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+      google_play:
+        credentials: $GCLOUD_SERVICE_ACCOUNT_CREDENTIALS
+        track: internal
+        submit_as_draft: true
