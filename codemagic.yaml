@@ -4,6 +4,20 @@
 #   - Code signing identities > Android keystores: upload your keystore with reference name "ruwaiha_keystore"
 #   - (optional) Google Play service account JSON in an environment group "google_play" as GCLOUD_SERVICE_ACCOUNT_CREDENTIALS
 workflows:
+  ruwaiha-test:
+    name: Ruwaiha test (Android APK, no keys needed)
+    max_build_duration: 40
+    instance_type: linux_x2
+    environment:
+      flutter: stable
+    scripts:
+      - name: Prepare project
+        script: bash tool/setup.sh
+      - name: Build test APK
+        script: flutter build apk --release
+    artifacts:
+      - build/app/outputs/flutter-apk/app-release.apk
+
   ruwaiha-release:
     name: Ruwaiha release (iOS + Android)
     max_build_duration: 60
