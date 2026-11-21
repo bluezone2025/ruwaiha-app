@@ -1,0 +1,191 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:webview_flutter/webview_flutter.dart';
+
+import '../api/api_client.dart';
+import '../config.dart';
+import '../state/app_state.dart';
+import '../widgets/common.dart';
+import 'account_screen.dart';
+
+/// What happens after the store accepted the order.
+class PaymentFlow {
+  static String? paymentUrl(dynamic r) {
+    for (final path in const [
+      ['data', 'payment_url'],
+      ['data', 'invoice_url'],
+      ['data', 'InvoiceURL'],
+      ['data', 'url'],
+      ['data', 'redirect_url'],
+      ['data', 'payment', 'url'],
+      ['payment_url'],
+      ['url'],
+    ]) {
+      final v = dig(r, path);
+      if (v is String && v.startsWith('http')) return v;
+    }
+    return null;
+  }
+
+  static int orderId(dynamic r) {
+    for (final path in const [
+      ['data', 'order', 'id'],
+      ['data', 'order_id'],
+      ['data', 'id'],
+      ['order', 'id'],
+    ]) {
+      final v = asInt(dig(r, path));
+      if (v > 0) return v;
+    }
+    return 0;
+  }
+
+  static Future<void> afterOrderCreated(BuildContext context, dynamic r, {required bool online}) async {
+    final id = orderId(r);
+    final url = online ? paymentUrl(r) : null;
+    final nav = Navigator.of(context);
+    final cart = context.read<CartState>();
+    if (url != null) {
+      final paid = await nav.push<bool>(MaterialPageRoute(builder: (_) => PaymentWebView(url: url)));
+      await cart.refresh();
+      nav.pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => OrderDoneScreen(orderId: id, paid: paid == true, failed: paid == false)),
+        (route) => route.isFirst,
+      );
+      return;
+    }
+    await cart.clearAll();
+    nav.pushAndRemoveUntil(MaterialPageRoute(builder: (_) => OrderDoneScreen(orderId: id, paid: false)), (route) => route.isFirst);
+  }
+}
+
+/// The payment page of the gateway, inside the app. Closes itself when the gateway sends the customer back.
+class PaymentWebView extends StatefulWidget {
+  final String url;
+  const PaymentWebView({super.key, required this.url});
+  @override
+  State<PaymentWebView> createState() => _PaymentWebViewState();
+}
+
+class _PaymentWebViewState extends State<PaymentWebView> {
+  late final WebViewController ctrl;
+  int progress = 0;
+  bool done = false;
+
+  @override
+  void initState() {
+    super.initState();
+    ctrl = WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setNavigationDelegate(NavigationDelegate(
+        onProgress: (p) => setState(() => progress = p),
+        onNavigationRequest: (req) {
+          final r = verdict(req.url);
+          if (r != null) {
+            finish(r);
+            return NavigationDecision.prevent;
+          }
+          return NavigationDecision.navigate;
+        },
+        onPageStarted: (u) {
+          final r = verdict(u);
+          if (r != null) finish(r);
+        },
+      ))
+      ..loadRequest(Uri.parse(widget.url));
+  }
+
+  /// true = paid, false = failed / cancelled, null = keep browsing.
+  bool? verdict(String url) {
+    final u = url.toLowerCase();
+    final back = u.startsWith(AppConfig.siteUrl) || u.contains('ruwaihakw.com');
+    if (!back) return null;
+    if (u.contains('fail') || u.contains('error') || u.contains('cancel')) return false;
+    if (u.contains('success') || u.contains('paymentid=') || u.contains('callback') || u.contains('thank')) return true;
+    return null;
+  }
+
+  void finish(bool paid) {
+    if (done || !mounted) return;
+    done = true;
+    Navigator.of(context).pop(paid);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(s.t('الدفع الآمن', 'Secure payment')),
+        leading: IconButton(icon: const Icon(Icons.close_rounded), onPressed: () => finish(false)),
+        bottom: progress < 100
+            ? PreferredSize(preferredSize: const Size.fromHeight(3), child: LinearProgressIndicator(value: progress / 100, color: RColors.brown, backgroundColor: RColors.sand))
+            : null,
+      ),
+      body: WebViewWidget(controller: ctrl),
+    );
+  }
+}
+
+class OrderDoneScreen extends StatelessWidget {
+  final int orderId;
+  final bool paid;
+  final bool failed;
+  const OrderDoneScreen({super.key, required this.orderId, required this.paid, this.failed = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final ok = !failed;
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(28),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Container(
+                width: 96,
+                height: 96,
+                decoration: BoxDecoration(color: ok ? const Color(0xFFE7F6EC) : const Color(0xFFFBEAE6), shape: BoxShape.circle),
+                child: Icon(ok ? Icons.check_rounded : Icons.error_outline_rounded, size: 52, color: ok ? const Color(0xFF15803D) : RColors.sale),
+              ),
+              const SizedBox(height: 20),
+              Text(
+                ok ? s.t('تم استلام طلبك بنجاح', 'Your order has been received') : s.t('لم تكتمل عملية الدفع', 'The payment was not completed'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: RColors.ink),
+              ),
+              const SizedBox(height: 8),
+              if (orderId > 0) Text('${s.t('رقم الطلب', 'Order number')}: #$orderId', style: const TextStyle(color: RColors.muted, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 8),
+              Text(
+                ok
+                    ? (paid ? s.t('تم الدفع، وسنبدأ بتجهيز طلبك.', 'Paid. We will start preparing your order.') : s.t('سنتواصل معك لتأكيد الطلب والتوصيل.', 'We will contact you to confirm the order and delivery.'))
+                    : s.t('يمكنك المحاولة مرة أخرى أو التواصل معنا.', 'You can try again or contact us.'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: RColors.text, height: 1.7),
+              ),
+              const SizedBox(height: 26),
+              ElevatedButton(
+                onPressed: () => Navigator.of(context).popUntil((r) => r.isFirst),
+                style: brownButton(),
+                child: Text(s.t('متابعة التسوق', 'Continue shopping')),
+              ),
+              if (s.signedIn) ...[
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: () {
+                    final nav = Navigator.of(context);
+                    nav.popUntil((r) => r.isFirst);
+                    nav.push(MaterialPageRoute(builder: (_) => const OrdersScreen()));
+                  },
+                  child: Text(s.t('عرض طلباتي', 'View my orders'), style: const TextStyle(color: RColors.brown, fontWeight: FontWeight.w700)),
+                ),
+              ],
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
