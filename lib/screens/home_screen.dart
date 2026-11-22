@@ -12,8 +12,10 @@ import '../app_config.dart';
 import '../config.dart';
 import '../fonts.dart';
 import '../state/app_state.dart';
+import '../widgets/category_styles.dart';
 import '../widgets/common.dart';
 import '../widgets/effects.dart';
+import '../widgets/product_styles.dart';
 import 'cart_screen.dart';
 import 'category_products_screen.dart';
 import 'product_screen.dart';
@@ -175,15 +177,38 @@ class _HomeScreenState extends State<HomeScreen> {
           blocks.add(const SizedBox(height: 28));
           break;
         }
-        case 'categories':
-          if (bento.isNotEmpty) {
+        case 'categories': {
+          final look = CategoryLook.home;
+          final pool = cats.where((c) => !_isOffers(c) && !_isGifts(c)).toList();
+          Widget? body;
+          switch (look) {
+            case 'circles':
+              if (pool.isNotEmpty) body = CategoryCircles(pool.take(12).toList());
+              break;
+            case 'squares':
+              if (pool.isNotEmpty) body = CategorySquares(pool.take(8).toList());
+              break;
+            case 'cards':
+              if (pool.isNotEmpty) body = CategoryCards(pool.take(6).toList());
+              break;
+            case 'strip':
+              if (pool.isNotEmpty) body = CategoryStrip(pool.take(10).toList());
+              break;
+            case 'list':
+              if (pool.isNotEmpty) body = CategoryList(pool.take(6).toList());
+              break;
+            default:
+              if (bento.isNotEmpty) body = _Bento(bento);
+          }
+          if (body != null) {
             blocks.add(pad([
               Reveal(child: _Head(s.t('تسوّق حسب المجموعة', 'Shop by collection'))),
               const SizedBox(height: 16),
-              Reveal(index: 1, child: _Bento(bento)),
+              Reveal(index: 1, child: body),
             ]));
           }
           break;
+        }
         case 'new_arrivals':
           if (arrivals.isNotEmpty) {
             blocks.add(pad([
@@ -728,10 +753,12 @@ class _Grid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, box) {
-      final w = (box.maxWidth - 12) / 2;
+      final c = ProductLook.cols(MediaQuery.of(context).size.width);
+      final w = (box.maxWidth - 12 * (c - 1)) / c;
+      final h = ProductLook.extent(w);
       return Wrap(spacing: 12, runSpacing: 14, children: [
         for (int k = 0; k < items.length; k++)
-          SizedBox(width: w, height: w * 1.62, child: Reveal(index: k, child: ProductCard(items[k], badge: badge))),
+          SizedBox(width: w, height: h, child: Reveal(index: k, child: ProductCard(items[k], badge: badge))),
       ]);
     });
   }

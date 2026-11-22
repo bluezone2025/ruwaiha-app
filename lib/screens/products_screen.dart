@@ -10,6 +10,7 @@ import '../fonts.dart';
 import '../widgets/common.dart';
 import 'home_screen.dart';
 import '../widgets/effects.dart';
+import '../widgets/product_styles.dart';
 
 typedef PageFetcher = Future<List<Product>> Function(int page, int perPage, String? sort);
 
@@ -178,12 +179,7 @@ class _PagedProductsState extends State<PagedProducts> {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           sliver: SliverGrid(
             delegate: SliverChildBuilderDelegate((_, i) => Reveal(index: i % 6, child: ProductCard(items[i])), childCount: items.length),
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: MediaQuery.of(context).size.width >= 600 ? 3 : 2,
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
-              childAspectRatio: 0.6,
-            ),
+            gridDelegate: ProductLook.delegate(MediaQuery.of(context).size.width),
           ),
         ),
         SliverToBoxAdapter(child: busy ? const Loading() : const SizedBox(height: 24)),

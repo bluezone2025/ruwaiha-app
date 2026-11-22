@@ -155,6 +155,19 @@ class BzApp extends ChangeNotifier {
 
   String get heroStyle => '${hero['style'] ?? 'products'}';
 
+  /// A settings group of the design (e.g. 'categories', 'products'); empty when not set.
+  Map<String, dynamic> group(String k) {
+    final g = config[k];
+    return g is Map ? Map<String, dynamic>.from(g) : const <String, dynamic>{};
+  }
+
+  /// One choice inside a settings group, or [def] when the design does not set it.
+  String opt(String g, String k, String def) {
+    final v = group(g)[k];
+    final t = v == null ? '' : '$v'.trim();
+    return t.isEmpty || t == 'null' ? def : t;
+  }
+
   void _apply(Map<String, dynamic> data) {
     final cfg = data['config'];
     if (cfg is! Map) return;

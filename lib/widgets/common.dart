@@ -11,6 +11,7 @@ import '../fonts.dart';
 import '../screens/product_screen.dart';
 import '../state/app_state.dart';
 import 'effects.dart';
+import 'product_styles.dart';
 
 class NetImage extends StatelessWidget {
   final String url;
@@ -95,13 +96,27 @@ class PriceText extends StatelessWidget {
 
 /// Product card: the photo fills the top of the card edge to edge (no frame behind it),
 /// heart on the photo, name, price and a round bag button.
+/// The shape comes from App Studio ([ProductLook.card]); [look] forces one (e.g. in a sideways strip).
 class ProductCard extends StatelessWidget {
   final Product p;
   final String? badge;
-  const ProductCard(this.p, {super.key, this.badge});
+  final String? look;
+  const ProductCard(this.p, {super.key, this.badge, this.look});
 
   @override
   Widget build(BuildContext context) {
+    switch (look ?? ProductLook.card) {
+      case 'overlay':
+        return OverlayProductCard(p, badge: badge);
+      case 'minimal':
+        return MinimalProductCard(p, badge: badge);
+      case 'horizontal':
+        return HorizontalProductCard(p, badge: badge);
+      case 'luxe':
+        return LuxeProductCard(p, badge: badge);
+    }
+    final bar = ProductLook.add == 'bar';
+    final noAdd = ProductLook.add == 'none';
     final s = context.watch<AppState>();
     final wish = context.watch<WishlistState>();
     final fav = s.signedIn && (wish.has(p.id) || (wish.ids.isEmpty && p.isFavourite));
@@ -157,7 +172,7 @@ class ProductCard extends StatelessWidget {
                         ? PriceText(p, size: 14)
                         : Text(p.comingSoon ? s.t('قريبًا', 'Soon') : s.t('نفدت الكمية', 'Sold out'), style: const TextStyle(fontSize: 12.5, color: RColors.muted)),
                   ),
-                  if (p.inStock)
+                  if (p.inStock && !bar && !noAdd)
                     Builder(
                       builder: (btn) => Pressable(
                         onTap: () => quickAdd(btn, p),
@@ -170,6 +185,7 @@ class ProductCard extends StatelessWidget {
                       ),
                     ),
                 ]),
+                if (bar) ...[const SizedBox(height: 8), AddBar(p)],
               ]),
             ),
           ]),
@@ -201,13 +217,12 @@ class ProductGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final w = MediaQuery.of(context).size.width;
-    final cols = w >= 900 ? 4 : (w >= 600 ? 3 : 2);
     return GridView.builder(
       shrinkWrap: shrink,
       physics: shrink ? const NeverScrollableScrollPhysics() : null,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       itemCount: products.length,
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, mainAxisSpacing: 14, crossAxisSpacing: 12, childAspectRatio: 0.6),
+      gridDelegate: ProductLook.delegate(w),
       itemBuilder: (_, i) => Reveal(index: i % 6, child: ProductCard(products[i])),
     );
   }

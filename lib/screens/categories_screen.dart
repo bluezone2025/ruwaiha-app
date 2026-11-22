@@ -6,9 +6,10 @@ import '../api/models.dart';
 import '../config.dart';
 import '../main.dart';
 import '../state/app_state.dart';
+import '../app_config.dart';
+import '../widgets/category_styles.dart';
 import '../widgets/common.dart';
 import '../widgets/effects.dart';
-import 'category_products_screen.dart';
 
 class CategoriesScreen extends StatefulWidget {
   const CategoriesScreen({super.key});
@@ -43,9 +44,23 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     if (mounted) setState(() => loading = false);
   }
 
+  /// The sections in the shape chosen in App Studio (two or three in a row, rows, or large banners).
+  Widget _body() {
+    switch (CategoryLook.page) {
+      case 'grid3':
+        return CategoryCards(cats, cols: 3, ratio: .78);
+      case 'list':
+        return CategoryList(cats);
+      case 'large':
+        return CategoryCards(cats, cols: 1, ratio: 2.3);
+    }
+    return CategoryCards(cats, cols: 2, ratio: .8);
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
+    context.watch<BzApp>();
     return Scaffold(
       appBar: BrandHeader(title: s.t('الأقسام', 'Sections')),
       body: loading
@@ -55,46 +70,10 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
               : RefreshIndicator(
                   color: RColors.brown,
                   onRefresh: load,
-                  child: GridView.builder(
+                  child: ListView(
                     padding: const EdgeInsets.all(16),
-                    itemCount: cats.length,
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 14, crossAxisSpacing: 14, childAspectRatio: .8),
-                    itemBuilder: (_, i) {
-                      final c = cats[i];
-                      return Reveal(
-                        index: i,
-                        child: Pressable(
-                          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CategoryProductsScreen(category: c))),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(20),
-                            child: Stack(fit: StackFit.expand, children: [
-                              NetImage(c.image),
-                              const DecoratedBox(
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    begin: Alignment.bottomCenter,
-                                    end: Alignment.topCenter,
-                                    colors: [Color(0xCC000000), Color(0x22000000), Color(0x00000000)],
-                                    stops: [0, .5, 1],
-                                  ),
-                                ),
-                              ),
-                              PositionedDirectional(
-                                start: 14,
-                                end: 14,
-                                bottom: 14,
-                                child: Row(children: [
-                                  Expanded(
-                                    child: Text(c.title(s.ar), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: Colors.white)),
-                                  ),
-                                  Text(s.ar ? '←' : '→', style: const TextStyle(color: Colors.white)),
-                                ]),
-                              ),
-                            ]),
-                          ),
-                        ),
-                      );
-                    },
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    children: [_body()],
                   ),
                 ),
     );
