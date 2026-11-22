@@ -117,6 +117,7 @@ class ProductCard extends StatelessWidget {
     }
     final bar = ProductLook.add == 'bar';
     final noAdd = ProductLook.add == 'none';
+    final small = ProductLook.compact;
     final s = context.watch<AppState>();
     final wish = context.watch<WishlistState>();
     final fav = s.signedIn && (wish.has(p.id) || (wish.ids.isEmpty && p.isFavourite));
@@ -159,17 +160,18 @@ class ProductCard extends StatelessWidget {
               ]),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+              padding: small ? const EdgeInsets.fromLTRB(8, 8, 8, 10) : const EdgeInsets.fromLTRB(12, 10, 12, 12),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 SizedBox(
                   height: 38,
-                  child: Text(p.title(s.ar), maxLines: 2, overflow: TextOverflow.ellipsis, style: TX.cardTitle.copyWith(color: RColors.ink)),
+                  child: Text(p.title(s.ar),
+                      maxLines: 2, overflow: TextOverflow.ellipsis, style: TX.cardTitle.copyWith(color: RColors.ink, fontSize: small ? 11.5 : null)),
                 ),
                 const SizedBox(height: 6),
                 Row(children: [
                   Expanded(
                     child: p.inStock
-                        ? PriceText(p, size: 14)
+                        ? PriceText(p, size: small ? 12 : 14)
                         : Text(p.comingSoon ? s.t('قريبًا', 'Soon') : s.t('نفدت الكمية', 'Sold out'), style: const TextStyle(fontSize: 12.5, color: RColors.muted)),
                   ),
                   if (p.inStock && !bar && !noAdd)
@@ -177,10 +179,10 @@ class ProductCard extends StatelessWidget {
                       builder: (btn) => Pressable(
                         onTap: () => quickAdd(btn, p),
                         child: Container(
-                          width: 34,
-                          height: 34,
+                          width: small ? 28 : 34,
+                          height: small ? 28 : 34,
                           decoration: const BoxDecoration(color: RColors.brown, shape: BoxShape.circle),
-                          child: const Icon(Icons.shopping_bag_outlined, size: 17, color: Colors.white),
+                          child: Icon(Icons.shopping_bag_outlined, size: small ? 14 : 17, color: Colors.white),
                         ),
                       ),
                     ),

@@ -65,6 +65,13 @@ const FOOT = { about_ar: 'متجر تجريبي لعرض أشكال التطبي
   await shot('card-classic-3cols', { home: only('new_arrivals', 'curated'), products: { card: 'classic', cols: 3 } });
   await shot('card-overlay-bar', { home: only('new_arrivals', 'curated'), products: { card: 'overlay', add: 'bar' } });
   for (const s of ['sheet', 'chips', 'bar', 'off']) await shot('filters-' + s, { filters: { style: s }, products: { card: 'classic' } }, open('products'));
+  // the filter sheet opened
+  await shot('filters-sheet-open', { filters: { style: 'sheet' } }, async () => {
+    await open('products')();
+    await p.waitForTimeout(3500);
+    await p.mouse.click(155, 128);
+  });
+  await shot('home-again', {}, open('home'));
   for (const s of ['fade', 'zoom', 'type', 'image']) {
     await send({ splash: { style: s, image: 'https://test15.bluezoneos.com/uploads/settings/x.jpg' } });
     await p.waitForTimeout(1500);
@@ -73,12 +80,12 @@ const FOOT = { about_ar: 'متجر تجريبي لعرض أشكال التطبي
     await p.screenshot({ path: `shots/splash-${s}.png` });
     await p.waitForTimeout(2500);
   }
-  for (const s of ['floating', 'docked', 'icons', 'center']) await shot('nav-' + s, { navbar: { style: s }, home: only('categories') });
-  for (const s of ['simple', 'social', 'full']) await shot('footer-' + s, { home: only('footer'), footer: { ...FOOT, style: s } });
+  for (const s of ['floating', 'docked', 'icons', 'center']) await shot('nav-' + s, { navbar: { style: s }, home: only('categories') }, open('home'));
+  for (const s of ['simple', 'social', 'full']) await shot('footer-' + s, { home: only('footer'), footer: { ...FOOT, style: s } }, open('home'));
   await shot('preset-restaurant', {
     colors: { primary: '#C2410C', hero: '#431407', background: '#FFF7ED', surface: '#FFFFFF', text: '#1C1917', muted: '#78716C', accent: '#F59E0B' },
     fonts: { arabic: 'cairo', english: 'poppins' }, shape: { radius: 22 }, hero: { style: 'minimal' }, home: only('hero', 'categories', 'new_arrivals'),
-    categories: { style: 'squares' }, products: { card: 'horizontal', add: 'bar' }, navbar: { style: 'center' } });
+    categories: { style: 'squares' }, products: { card: 'horizontal', add: 'bar' }, navbar: { style: 'center' } }, open('home'));
   fs.writeFileSync('shots/log.txt', log.join('\n') || 'no errors');
   await b.close();
   process.exit(0);

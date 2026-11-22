@@ -21,6 +21,7 @@ void startSimulatorBridge() {
         return;
       }
       if (data is Map && data['type'] == 'bz-sim-splash') {
+        BzApp.instance.open('home');
         BzApp.instance.showSplash(const Duration(milliseconds: 2600));
         return;
       }

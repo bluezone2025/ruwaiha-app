@@ -20,6 +20,9 @@ class ProductLook {
   static String get ratio => BzApp.instance.opt('products', 'ratio', 'auto');
   static String get add => BzApp.instance.opt('products', 'add', 'circle');
 
+  /// Three cards in a row on a phone: smaller text and buttons.
+  static bool get compact => BzApp.instance.opt('products', 'cols', '2') == '3';
+
   /// Cards in a row for a screen [width].
   static int cols(double width, [String? look]) {
     final l = look ?? card;
