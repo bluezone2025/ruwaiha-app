@@ -31,9 +31,11 @@
 
 ## الطريقة 2: على ماك (لمبرمج الآيفون)
 المطلوب: ماك عليه Xcode وFlutter stable (البناء على GitHub شغال على 3.50.1)، وصلاحية على حساب أبل الخاص برويحه.
-1. `git clone` للريبو، وبعدين من فولدر المشروع: `bash tool/setup.sh` (بيعمل فولدر ios ويحمّل الخطوط والأيقونة).
-2. افتح `ios/Runner.xcworkspace` في Xcode ← Runner ← Signing & Capabilities: اختار Team رويحه، والـ Bundle ID: `com.ruwaihakw.ruwaiha`.
-3. في App Store Connect اعمل التطبيق بنفس الـ Bundle ID (الاسم: رويحه).
+1. `git clone` للريبو، وبعدين من فولدر المشروع شغّل setup. للتجربة باسم ومعرّف غير رويحه:
+   `APP_NAME="الاسم تحت الأيقونة" APP_BUNDLE_ID=com.bluezone.storetest bash tool/setup.sh`
+   (من غير المتغيرين دول بيطلع باسم رويحه و`com.ruwaihakw.ruwaiha`). السكريبت بيعمل فولدر ios ويحمّل الخطوط والأيقونة.
+2. افتح `ios/Runner.xcworkspace` في Xcode ← Runner ← Signing & Capabilities: اختار الـ Team، وتأكد إن الـ Bundle ID هو نفس `APP_BUNDLE_ID`.
+3. في App Store Connect اعمل التطبيق بنفس الـ Bundle ID (الـ Bundle ID ما بيتغيرش بعد أول رفعة، الاسم بيتغير).
 4. `flutter build ipa --release` وبعدين ارفع الملف من Transporter، أو من Xcode: Product ← Archive ← Distribute App ← App Store Connect.
 5. من TestFlight ضيف المختبرين الداخليين (مش محتاجين مراجعة أبل).
 6. كل رفعة جديدة لازم رقم البناء يزيد في `pubspec.yaml` (مثلاً `version: 1.0.0+2`).
