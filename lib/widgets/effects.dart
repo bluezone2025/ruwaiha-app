@@ -7,6 +7,31 @@ import 'package:flutter/services.dart';
 import '../app_config.dart';
 import 'common.dart';
 
+/// Motion from App Studio ("الحركة والأنيميشن"):
+///   level: none | calm | normal | lively (how things appear and react to taps)
+///   page:  slide | fade | zoom | up (opening a page)
+///   add:   fly | pop | none (adding to the bag)
+/// Builds without a platform design keep the built-in motion.
+class Motion {
+  static String _o(String k, String def) => BzApp.instance.active ? BzApp.instance.opt('motion', k, def) : def;
+  static String get level => _o('level', 'normal');
+  static String get page => _o('page', 'slide');
+  static String get add => _o('add', 'fly');
+
+  /// How much a pressed card shrinks.
+  static double get press {
+    switch (level) {
+      case 'none':
+        return 1;
+      case 'calm':
+        return .97;
+      case 'lively':
+        return .9;
+    }
+    return .94;
+  }
+}
+
 /// Little touches: the chime, the haptic tap, the product flying to the bag and the bag bouncing.
 class CartFx {
   static AudioPlayer? _player;
@@ -56,6 +81,12 @@ class CartFx {
   static void celebrate(BuildContext context, String image, {Rect? from}) {
     HapticFeedback.mediumImpact();
     ding();
+    final style = Motion.level == 'none' ? 'none' : Motion.add;
+    if (style == 'none') return;
+    if (style == 'pop') {
+      bump.value++;
+      return;
+    }
     final overlay = Overlay.maybeOf(context, rootOverlay: true);
     final start = from ?? rectOf(context);
     if (overlay == null || start == null) {
@@ -206,12 +237,28 @@ class Reveal extends StatelessWidget {
   const Reveal({super.key, required this.child, this.index = 0, this.offset = 24});
   @override
   Widget build(BuildContext context) {
-    final delay = math.min(index * .08, .5);
+    final level = Motion.level;
+    if (level == 'none') return child;
+    if (level == 'lively') {
+      final delay = math.min(index * .07, .45);
+      return TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: const Duration(milliseconds: 700),
+        curve: Interval(delay, 1, curve: Curves.easeOutBack),
+        builder: (_, v, c) => Opacity(
+          opacity: v.clamp(0, 1).toDouble(),
+          child: Transform.translate(offset: Offset(0, (1 - v) * offset * 1.6), child: Transform.scale(scale: .92 + .08 * v, child: c)),
+        ),
+        child: child,
+      );
+    }
+    final calm = level == 'calm';
+    final delay = math.min(index * (calm ? .05 : .08), calm ? .3 : .5);
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
-      duration: const Duration(milliseconds: 750),
+      duration: Duration(milliseconds: calm ? 900 : 750),
       curve: Interval(delay, 1, curve: Curves.easeOutCubic),
-      builder: (_, v, c) => Opacity(opacity: v, child: Transform.translate(offset: Offset(0, (1 - v) * offset), child: c)),
+      builder: (_, v, c) => Opacity(opacity: v, child: Transform.translate(offset: Offset(0, (1 - v) * offset * (calm ? .45 : 1)), child: c)),
       child: child,
     );
   }
@@ -236,7 +283,7 @@ class _PressableState extends State<Pressable> {
       onTapCancel: () => setState(() => down = false),
       onTapUp: (_) => setState(() => down = false),
       onTap: widget.onTap,
-      child: AnimatedScale(scale: down ? .94 : 1, duration: const Duration(milliseconds: 120), child: widget.child),
+      child: AnimatedScale(scale: down ? Motion.press : 1, duration: const Duration(milliseconds: 120), child: widget.child),
     );
   }
 }

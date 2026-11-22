@@ -55,9 +55,18 @@ class RuwaihaApp extends StatelessWidget {
       fontFamily: font,
       fontFamilyFallback: AppFonts.fallback(s.ar),
       // Android: our own soft slide + fade between pages. iPhone keeps its native slide with swipe-back.
-      pageTransitionsTheme: const PageTransitionsTheme(builders: {
-        TargetPlatform.android: SlideFadeTransitions(),
-      }),
+      // App Studio apps use it on every platform but iPhone, so the studio simulator shows it too.
+      pageTransitionsTheme: bz.active
+          ? const PageTransitionsTheme(builders: {
+              TargetPlatform.android: SlideFadeTransitions(),
+              TargetPlatform.windows: SlideFadeTransitions(),
+              TargetPlatform.macOS: SlideFadeTransitions(),
+              TargetPlatform.linux: SlideFadeTransitions(),
+              TargetPlatform.fuchsia: SlideFadeTransitions(),
+            })
+          : const PageTransitionsTheme(builders: {
+              TargetPlatform.android: SlideFadeTransitions(),
+            }),
     );
     return MaterialApp(
       title: AppConfig.appName,
@@ -100,6 +109,18 @@ class SlideFadeTransitions extends PageTransitionsBuilder {
   Widget buildTransitions<T>(PageRoute<T> route, BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) {
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+    if (Motion.level == 'none') return child;
+    switch (Motion.page) {
+      case 'fade':
+        return FadeTransition(opacity: curved, child: child);
+      case 'zoom':
+        return FadeTransition(opacity: curved, child: ScaleTransition(scale: Tween<double>(begin: .94, end: 1).animate(curved), child: child));
+      case 'up':
+        return FadeTransition(
+          opacity: curved,
+          child: SlideTransition(position: Tween<Offset>(begin: const Offset(0, .06), end: Offset.zero).animate(curved), child: child),
+        );
+    }
     return FadeTransition(
       opacity: curved,
       child: SlideTransition(
