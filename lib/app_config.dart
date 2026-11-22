@@ -147,6 +147,14 @@ class BzApp extends ChangeNotifier {
     return b is Map ? '${b['logo'] ?? ''}' : '';
   }
 
+  /// The shape of the top of the home page and its settings (App Studio "شكل الهيرو").
+  Map<String, dynamic> get hero {
+    final h = config['hero'];
+    return h is Map ? Map<String, dynamic>.from(h) : const {'style': 'products'};
+  }
+
+  String get heroStyle => '${hero['style'] ?? 'products'}';
+
   void _apply(Map<String, dynamic> data) {
     final cfg = data['config'];
     if (cfg is! Map) return;
