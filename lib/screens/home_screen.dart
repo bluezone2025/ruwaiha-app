@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -72,6 +73,7 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Category> cats = [];
   List<Product> fresh = [];
   List<Slide> ads = [];
+  List<Slide> heroSlides = [];
   bool loading = true;
   String? error;
 
@@ -95,6 +97,10 @@ class _HomeScreenState extends State<HomeScreen> {
       final extra = asList(d['sliders']).map(Slide.new).where((x) => '${x.raw['placement'] ?? ''}' != 'hero' && (x.image.isNotEmpty || x.poster.isNotEmpty)).toList();
       extra.sort((a, b) => ('${a.raw['display_device']}' == 'mobile' ? 0 : 1).compareTo('${b.raw['display_device']}' == 'mobile' ? 0 : 1));
       ads = extra;
+      // Pictures of the banner / collage heroes: the store's top-slider pictures, else all its sliders.
+      final all = asList(d['sliders']).map(Slide.new).where((x) => x.image.isNotEmpty || x.poster.isNotEmpty).toList();
+      final top = all.where((x) => '${x.raw['placement'] ?? ''}' == 'hero').toList();
+      heroSlides = top.isNotEmpty ? top : all;
     } on ApiException catch (e) {
       error = e.message;
     } catch (_) {
@@ -148,10 +154,27 @@ class _HomeScreenState extends State<HomeScreen> {
     for (final b in bz.home) {
       if (b['on'] == false) continue;
       switch ('${b['type']}') {
-        case 'hero':
-          blocks.add(_Hero(items: hero));
+        case 'hero': {
+          final h = bz.hero;
+          switch (bz.heroStyle) {
+            case 'banner':
+              blocks.add(_BannerHero(slides: heroSlides, cfg: h));
+              break;
+            case 'image':
+              blocks.add(_ImageHero(cfg: h, fallback: heroSlides.isNotEmpty ? heroSlides.first.image : ''));
+              break;
+            case 'minimal':
+              blocks.add(_MinimalHero(cats: cats.where((c) => !_isGifts(c)).toList()));
+              break;
+            case 'collage':
+              blocks.add(_CollageHero(slides: heroSlides, cats: bento.isNotEmpty ? bento : cats, cfg: h));
+              break;
+            default:
+              blocks.add(_Hero(items: hero));
+          }
           blocks.add(const SizedBox(height: 28));
           break;
+        }
         case 'categories':
           if (bento.isNotEmpty) {
             blocks.add(pad([
@@ -714,12 +737,8 @@ class _Grid extends StatelessWidget {
   }
 }
 
-/// Featured banner from the dashboard (sliders placed outside the top hero), shown near the end of the home page.
-class _FeaturedAd extends StatelessWidget {
-  final Slide ad;
-  const _FeaturedAd(this.ad);
-
-  Future<void> _open(BuildContext context) async {
+/// Opens what a slider points to (product, section, external link or video), else all products.
+Future<void> _openSlide(BuildContext context, Slide ad) async {
     final type = '${ad.raw['type'] ?? ''}';
     final link = ad.link.trim();
     final video = '${ad.raw['video_url'] ?? ''}'.trim();
@@ -734,7 +753,14 @@ class _FeaturedAd extends StatelessWidget {
     } else {
       _openAll(context);
     }
-  }
+}
+
+/// Featured banner from the dashboard (sliders placed outside the top hero), shown near the end of the home page.
+class _FeaturedAd extends StatelessWidget {
+  final Slide ad;
+  const _FeaturedAd(this.ad);
+
+  Future<void> _open(BuildContext context) => _openSlide(context, ad);
 
   @override
   Widget build(BuildContext context) {
@@ -947,6 +973,432 @@ class _GiftBanner extends StatelessWidget {
           SizedBox(width: 130, height: double.infinity, child: NetImage(c.image)),
         ]),
       ),
+    );
+  }
+}
+
+
+// ---------------------------------------------------------------- other hero shapes (App Studio)
+
+double _heroH(Map<String, dynamic> cfg, double short, double medium, double tall) {
+  switch ('${cfg['height'] ?? 'medium'}') {
+    case 'short':
+      return short;
+    case 'tall':
+      return tall;
+  }
+  return medium;
+}
+
+double _num(dynamic v, double d) => v is num ? v.toDouble() : (double.tryParse('$v') ?? d);
+
+String _pick(Map<String, dynamic> cfg, String key, bool ar) {
+  final a = '${cfg['${key}_ar'] ?? ''}'.trim(), e = '${cfg['${key}_en'] ?? ''}'.trim();
+  return ar ? (a.isNotEmpty ? a : e) : (e.isNotEmpty ? e : a);
+}
+
+/// Search, the store name (or its logo) and the bag: the top row of every hero shape.
+class _TopBar extends StatelessWidget {
+  const _TopBar();
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final bz = context.watch<BzApp>();
+    final count = context.watch<CartState>().count;
+    final name = bz.brandName(s.ar).isNotEmpty ? bz.brandName(s.ar) : AppConfig.appName;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Row(children: [
+        _IconBtn(
+          label: s.t('بحث', 'Search'),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SearchScreen())),
+          icon: Icons.search_rounded,
+        ),
+        Expanded(
+          child: GestureDetector(
+            onLongPress: () => s.setLang(s.ar ? 'en' : 'ar'),
+            child: Center(
+              child: bz.logo.isNotEmpty
+                  ? SizedBox(height: 30, child: NetImage(bz.logo, fit: BoxFit.contain))
+                  : Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: rf(14, weight: TX.medium, color: RD.cream, spacing: .5)),
+            ),
+          ),
+        ),
+        CartTarget(
+          child: _IconBtn(
+            label: s.t('السلة', 'Bag'),
+            badge: count,
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CartScreen())),
+            icon: Icons.shopping_bag_outlined,
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+/// The dark rounded background the hero shapes sit on.
+class _HeroBox extends StatelessWidget {
+  final Widget child;
+  const _HeroBox({required this.child});
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.vertical(bottom: Radius.circular(Tokens.r(36))),
+      child: Container(
+        decoration: const BoxDecoration(
+          gradient: RadialGradient(center: Alignment(0.5, -0.4), radius: 1.25, colors: [TokColor.heroLight, TokColor.hero, TokColor.heroDeep], stops: [0, .5, 1]),
+        ),
+        child: child,
+      ),
+    );
+  }
+}
+
+/// Banner: the store's slider pictures, full width, turning by themselves.
+class _BannerHero extends StatefulWidget {
+  final List<Slide> slides;
+  final Map<String, dynamic> cfg;
+  const _BannerHero({required this.slides, required this.cfg});
+  @override
+  State<_BannerHero> createState() => _BannerHeroState();
+}
+
+class _BannerHeroState extends State<_BannerHero> {
+  final ctrl = PageController();
+  Timer? timer;
+  int i = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _start();
+  }
+
+  @override
+  void didUpdateWidget(covariant _BannerHero old) {
+    super.didUpdateWidget(old);
+    if ('${old.cfg['autoplay']}' != '${widget.cfg['autoplay']}' || old.slides.length != widget.slides.length) _start();
+  }
+
+  void _start() {
+    timer?.cancel();
+    final secs = _num(widget.cfg['autoplay'], 5).round();
+    if (secs <= 0 || widget.slides.length < 2) return;
+    timer = Timer.periodic(Duration(seconds: secs), (_) {
+      if (!mounted || !ctrl.hasClients) return;
+      ctrl.animateToPage((i + 1) % widget.slides.length, duration: const Duration(milliseconds: 500), curve: Curves.easeOutCubic);
+    });
+  }
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final top = MediaQuery.of(context).padding.top;
+    final h = _heroH(widget.cfg, 170, 220, 290);
+    final dim = _num(widget.cfg['overlay'], .35).clamp(0.0, .85).toDouble();
+    final slides = widget.slides;
+    return _HeroBox(
+      child: Column(children: [
+        SizedBox(height: top + 6),
+        const _TopBar(),
+        const SizedBox(height: 6),
+        if (slides.isEmpty)
+          SizedBox(height: h * .5)
+        else ...[
+          SizedBox(
+            height: h,
+            child: PageView.builder(
+              controller: ctrl,
+              itemCount: slides.length,
+              onPageChanged: (v) => setState(() => i = v),
+              itemBuilder: (_, k) {
+                final sl = slides[k];
+                final title = sl.title(s.ar);
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Pressable(
+                    onTap: () => _openSlide(context, sl),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(Tokens.r(20)),
+                      child: Stack(fit: StackFit.expand, children: [
+                        NetImage(sl.isVideo && sl.poster.isNotEmpty ? sl.poster : sl.image),
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.bottomCenter,
+                              end: Alignment.topCenter,
+                              colors: [Colors.black.withValues(alpha: dim), Colors.black.withValues(alpha: dim * .2), Colors.transparent],
+                              stops: const [0, .55, 1],
+                            ),
+                          ),
+                        ),
+                        if (title.isNotEmpty)
+                          PositionedDirectional(
+                            start: 16,
+                            end: 16,
+                            bottom: 14,
+                            child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: rf(16, weight: TX.medium, color: Colors.white, height: 1.4)),
+                          ),
+                      ]),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (slides.length > 1)
+            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              for (int k = 0; k < slides.length; k++)
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 250),
+                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                  width: k == i ? 18 : 6,
+                  height: 6,
+                  decoration: BoxDecoration(color: k == i ? RD.cream : const Color(0x55FFFFFF), borderRadius: BorderRadius.circular(3)),
+                ),
+            ]),
+        ],
+        const SizedBox(height: 20),
+      ]),
+    );
+  }
+}
+
+/// One full picture with a title, a line of text and a button (all set in App Studio).
+class _ImageHero extends StatelessWidget {
+  final Map<String, dynamic> cfg;
+  final String fallback;
+  const _ImageHero({required this.cfg, required this.fallback});
+
+  Future<void> _go(BuildContext context) async {
+    final type = '${cfg['link_type'] ?? 'all'}';
+    final v = '${cfg['link_value'] ?? ''}'.trim();
+    final id = int.tryParse(v) ?? 0;
+    if (type == 'product' && id > 0) {
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProductScreen(productId: id)));
+    } else if (type == 'category' && id > 0) {
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => CategoryProductsScreen(categoryId: id)));
+    } else if (type == 'url' && v.startsWith('https://')) {
+      await launchUrl(Uri.parse(v), mode: LaunchMode.externalApplication);
+    } else {
+      _openAll(context);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final top = MediaQuery.of(context).padding.top;
+    final h = _heroH(cfg, 340, 440, 560) + top;
+    final img = '${cfg['image'] ?? ''}'.trim().isNotEmpty ? '${cfg['image']}'.trim() : fallback;
+    final dim = _num(cfg['overlay'], .35).clamp(0.0, .85).toDouble();
+    final title = _pick(cfg, 'title', s.ar);
+    final sub = _pick(cfg, 'sub', s.ar);
+    final btn = _pick(cfg, 'btn', s.ar).isNotEmpty ? _pick(cfg, 'btn', s.ar) : s.t('تسوّق الآن', 'Shop now');
+    final align = '${cfg['align'] ?? 'start'}';
+    final cross = align == 'center' ? CrossAxisAlignment.center : (align == 'end' ? CrossAxisAlignment.end : CrossAxisAlignment.start);
+    final textAlign = align == 'center' ? TextAlign.center : (align == 'end' ? TextAlign.end : TextAlign.start);
+    return ClipRRect(
+      borderRadius: BorderRadius.vertical(bottom: Radius.circular(Tokens.r(36))),
+      child: SizedBox(
+        height: h,
+        child: Stack(fit: StackFit.expand, children: [
+          if (img.isNotEmpty)
+            NetImage(img)
+          else
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(center: Alignment(0.5, -0.4), radius: 1.25, colors: [TokColor.heroLight, TokColor.hero, TokColor.heroDeep], stops: [0, .5, 1]),
+              ),
+            ),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.bottomCenter,
+                end: Alignment.topCenter,
+                colors: [Colors.black.withValues(alpha: math.min(.9, dim + .25)), Colors.black.withValues(alpha: dim * .5), Colors.black.withValues(alpha: dim * .6)],
+                stops: const [0, .6, 1],
+              ),
+            ),
+          ),
+          Column(children: [
+            SizedBox(height: top + 6),
+            const _TopBar(),
+            const Spacer(),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 34),
+              child: Column(crossAxisAlignment: cross, children: [
+                if (title.isNotEmpty) Text(title, textAlign: textAlign, style: rf(26, weight: TX.medium, color: Colors.white, height: 1.35)),
+                if (sub.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(sub, textAlign: textAlign, style: rf(14, weight: FontWeight.w300, color: const Color(0xE6FFFFFF), height: 1.6)),
+                ],
+                const SizedBox(height: 18),
+                Pressable(
+                  onTap: () => _go(context),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+                    decoration: BoxDecoration(color: RD.pill, borderRadius: BorderRadius.circular(26)),
+                    child: Text('$btn ${s.ar ? '←' : '→'}', style: rf(14, weight: TX.medium, color: RD.burgundy)),
+                  ),
+                ),
+              ]),
+            ),
+          ]),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Simple: the store name or logo, a big search bar and the sections in circles.
+class _MinimalHero extends StatelessWidget {
+  final List<Category> cats;
+  const _MinimalHero({required this.cats});
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final top = MediaQuery.of(context).padding.top;
+    return _HeroBox(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SizedBox(height: top + 6),
+        const _TopBar(),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+          child: Pressable(
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SearchScreen())),
+            child: Container(
+              height: 50,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              decoration: BoxDecoration(color: const Color(0x26FFFFFF), borderRadius: BorderRadius.circular(Tokens.r(25)), border: Border.all(color: const Color(0x33FFFFFF))),
+              child: Row(children: [
+                const Icon(Icons.search_rounded, color: Color(0xCCFFFFFF), size: 22),
+                const SizedBox(width: 10),
+                Expanded(child: Text(s.t('ابحث عن منتج', 'Search for a product'), style: rf(14, weight: FontWeight.w300, color: const Color(0xB3FFFFFF)))),
+              ]),
+            ),
+          ),
+        ),
+        const SizedBox(height: 18),
+        if (cats.isNotEmpty)
+          SizedBox(
+            height: 104,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              itemCount: cats.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 14),
+              itemBuilder: (_, k) {
+                final c = cats[k];
+                return GestureDetector(
+                  onTap: () => _openCategory(context, c),
+                  child: SizedBox(
+                    width: 72,
+                    child: Column(children: [
+                      Container(
+                        width: 66,
+                        height: 66,
+                        padding: const EdgeInsets.all(2),
+                        decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: RD.gold, width: 1.5)),
+                        child: ClipOval(child: NetImage(c.image)),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(c.title(s.ar), maxLines: 1, overflow: TextOverflow.ellipsis, style: rf(11.5, weight: TX.medium, color: RD.cream)),
+                    ]),
+                  ),
+                );
+              },
+            ),
+          ),
+        const SizedBox(height: 18),
+      ]),
+    );
+  }
+}
+
+/// Collage: one big picture and two small ones (sliders first, then sections).
+class _CollageHero extends StatelessWidget {
+  final List<Slide> slides;
+  final List<Category> cats;
+  final Map<String, dynamic> cfg;
+  const _CollageHero({required this.slides, required this.cats, required this.cfg});
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final top = MediaQuery.of(context).padding.top;
+    final h = _heroH(cfg, 200, 260, 330);
+    final tiles = <(String, String, VoidCallback)>[];
+    for (final sl in slides) {
+      if (tiles.length >= 3) break;
+      tiles.add((sl.isVideo && sl.poster.isNotEmpty ? sl.poster : sl.image, sl.title(s.ar), () => _openSlide(context, sl)));
+    }
+    for (final c in cats) {
+      if (tiles.length >= 3) break;
+      tiles.add((c.image, c.title(s.ar), () => _openCategory(context, c)));
+    }
+    Widget tile((String, String, VoidCallback) t) => Pressable(
+          onTap: t.$3,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(Tokens.r(18)),
+            child: Stack(fit: StackFit.expand, children: [
+              NetImage(t.$1),
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(begin: Alignment.bottomCenter, end: Alignment.topCenter, colors: [Color(0xB3000000), Color(0x00000000)], stops: [0, .6]),
+                ),
+              ),
+              if (t.$2.isNotEmpty)
+                PositionedDirectional(
+                  start: 12,
+                  end: 12,
+                  bottom: 10,
+                  child: Text(t.$2, maxLines: 1, overflow: TextOverflow.ellipsis, style: rf(13, weight: TX.medium, color: Colors.white)),
+                ),
+            ]),
+          ),
+        );
+    return _HeroBox(
+      child: Column(children: [
+        SizedBox(height: top + 6),
+        const _TopBar(),
+        const SizedBox(height: 6),
+        if (tiles.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: SizedBox(
+              height: h,
+              child: tiles.length < 3
+                  ? Row(children: [
+                      for (int k = 0; k < tiles.length; k++) ...[
+                        if (k > 0) const SizedBox(width: 10),
+                        Expanded(child: tile(tiles[k])),
+                      ],
+                    ])
+                  : Row(children: [
+                      Expanded(flex: 3, child: tile(tiles[0])),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        flex: 2,
+                        child: Column(children: [
+                          Expanded(child: tile(tiles[1])),
+                          const SizedBox(height: 10),
+                          Expanded(child: tile(tiles[2])),
+                        ]),
+                      ),
+                    ]),
+            ),
+          ),
+        const SizedBox(height: 22),
+      ]),
     );
   }
 }
