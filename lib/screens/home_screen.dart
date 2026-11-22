@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../api/api_client.dart';
 import '../api/models.dart';
 import '../config.dart';
+import '../fonts.dart';
 import '../state/app_state.dart';
 import '../widgets/common.dart';
 import '../widgets/effects.dart';
@@ -418,7 +419,7 @@ class _HeroInfo extends StatelessWidget {
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text(p.title(s.ar),
-                            maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.start, style: rf(19, weight: FontWeight.w700, color: Colors.white, height: 1.3)),
+                            maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.start, style: rf(18, weight: TX.regular, color: Colors.white, height: 1.4)),
                         const SizedBox(height: 4),
                         Wrap(spacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
                           if (_size(p).isNotEmpty) Text(_size(p), style: rf(12, weight: FontWeight.w300, color: RD.stone300)),
@@ -426,7 +427,7 @@ class _HeroInfo extends StatelessWidget {
                             Text(p.price.toStringAsFixed(3),
                                 style: rf(12, color: RD.stone400).copyWith(decoration: TextDecoration.lineThrough, decorationColor: RD.stone400)),
                           Text.rich(TextSpan(children: [
-                            TextSpan(text: p.finalPrice.toStringAsFixed(3), style: rf(18, weight: FontWeight.w700, color: Colors.white, spacing: .5)),
+                            TextSpan(text: p.finalPrice.toStringAsFixed(3), style: rf(17, weight: TX.strong, color: Colors.white, spacing: .3)),
                             TextSpan(text: ' ${s.ar ? AppConfig.currencyAr : AppConfig.currencyEn}', style: rf(12, color: RD.stone300)),
                           ])),
                         ]),
@@ -467,7 +468,7 @@ class _IconBtn extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   decoration: BoxDecoration(color: RD.pill, borderRadius: BorderRadius.circular(9)),
                   alignment: Alignment.center,
-                  child: Text('$badge', style: rf(10, weight: FontWeight.w600, color: RD.burgundy)),
+                  child: Text('$badge', style: rf(10, weight: FontWeight.w500, color: RD.burgundy)),
                 ),
               ),
           ]),
@@ -517,7 +518,7 @@ class _AddPill extends StatelessWidget {
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(Icons.shopping_bag_outlined, size: 19, color: ok ? RD.burgundy : const Color(0x99FFFFFF)),
             const SizedBox(width: 8),
-            Text(label, style: rf(13.5, weight: FontWeight.w600, color: ok ? RD.burgundy : const Color(0x99FFFFFF), spacing: .3)),
+            Text(label, style: rf(13.5, weight: TX.medium, color: ok ? RD.burgundy : const Color(0x99FFFFFF), spacing: .3)),
           ]),
         ),
       ),
@@ -571,7 +572,7 @@ class _Head extends StatelessWidget {
     return Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title, style: rf(19, weight: FontWeight.w700, spacing: -.2)),
+          Text(title, style: rf(TX.section.fontSize!, weight: TX.section.fontWeight!)),
           if (sub != null) ...[
             const SizedBox(height: 2),
             Text(sub!, style: rf(11.5, weight: FontWeight.w300, color: RD.stone500)),
@@ -585,7 +586,7 @@ class _Head extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
             child: Text('$link ${ar ? '←' : '→'}',
-                style: rf(12, weight: strongLink ? FontWeight.w600 : FontWeight.w500, color: strongLink ? RD.burgundy : RD.stone500)),
+                style: rf(12, weight: strongLink ? FontWeight.w500 : FontWeight.w500, color: strongLink ? RD.burgundy : RD.stone500)),
           ),
         ),
     ]);
@@ -646,7 +647,7 @@ class _Tile extends StatelessWidget {
             end: 16,
             bottom: 16,
             child: Row(children: [
-              Flexible(child: Text(c.title(ar), maxLines: 1, overflow: TextOverflow.ellipsis, style: rf(14, weight: FontWeight.w600, color: Colors.white, spacing: .3))),
+              Flexible(child: Text(c.title(ar), maxLines: 1, overflow: TextOverflow.ellipsis, style: rf(13.5, weight: TX.medium, color: Colors.white))),
               const SizedBox(width: 8),
               Text(ar ? '←' : '→', style: rf(12, color: Colors.white)),
             ]),
@@ -741,7 +742,7 @@ class _FeaturedAd extends StatelessWidget {
               end: 18,
               bottom: 18,
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                if (title.isNotEmpty) Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: rf(20, weight: FontWeight.w700, color: Colors.white, height: 1.3)),
+                if (title.isNotEmpty) Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: rf(TX.headline.fontSize!, weight: TX.regular, color: Colors.white, height: 1.4)),
                 if (details.isNotEmpty) ...[
                   const SizedBox(height: 4),
                   Text(details, maxLines: 2, overflow: TextOverflow.ellipsis, style: rf(12.5, weight: FontWeight.w300, color: const Color(0xDDFFFFFF), height: 1.5)),
@@ -750,7 +751,7 @@ class _FeaturedAd extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   decoration: BoxDecoration(color: RD.pill, borderRadius: BorderRadius.circular(20)),
-                  child: Text('${s.t('اكتشف الآن', 'Discover now')} ${s.ar ? '←' : '→'}', style: rf(12.5, weight: FontWeight.w600, color: RD.burgundy)),
+                  child: Text('${s.t('اكتشف الآن', 'Discover now')} ${s.ar ? '←' : '→'}', style: rf(12.5, weight: FontWeight.w500, color: RD.burgundy)),
                 ),
               ]),
             ),
@@ -853,7 +854,7 @@ class _OffersBanner extends StatelessWidget {
                   ]),
                 ),
                 const SizedBox(height: 16),
-                Text(c.title(s.ar), style: rf(18, weight: FontWeight.w700, color: Colors.white, height: 1.35)),
+                Text(c.title(s.ar), style: rf(17, weight: TX.medium, color: Colors.white, height: 1.4)),
                 const SizedBox(height: 4),
                 Text(s.t('تصفّح العروض المتاحة الآن في المتجر.', 'Browse the offers available in the store now.'),
                     style: rf(12, weight: FontWeight.w300, color: const Color(0xCCF7F3EE), height: 1.6)),
@@ -867,7 +868,7 @@ class _OffersBanner extends StatelessWidget {
                       borderRadius: BorderRadius.circular(20),
                       boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 6, offset: Offset(0, 3))],
                     ),
-                    child: Text('${s.t('اكتشف العرض', 'Discover')} ${s.ar ? '←' : '→'}', style: rf(12, weight: FontWeight.w600, color: RD.burgundy)),
+                    child: Text('${s.t('اكتشف العرض', 'Discover')} ${s.ar ? '←' : '→'}', style: rf(12, weight: FontWeight.w500, color: RD.burgundy)),
                   ),
                 ),
               ]),
@@ -900,7 +901,7 @@ class _GiftBanner extends StatelessWidget {
           Expanded(
             child: Padding(
               padding: const EdgeInsetsDirectional.only(start: 20),
-              child: Text('${s.t('اكتشف الهدايا', 'Discover gifts')} ${s.ar ? '←' : '→'}', style: rf(15, weight: FontWeight.w700, color: RD.burgundy)),
+              child: Text('${s.t('اكتشف الهدايا', 'Discover gifts')} ${s.ar ? '←' : '→'}', style: rf(14.5, weight: TX.medium, color: RD.burgundy)),
             ),
           ),
           SizedBox(width: 130, height: double.infinity, child: NetImage(c.image)),

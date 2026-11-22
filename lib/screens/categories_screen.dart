@@ -85,7 +85,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                                 bottom: 14,
                                 child: Row(children: [
                                   Expanded(
-                                    child: Text(c.title(s.ar), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Colors.white)),
+                                    child: Text(c.title(s.ar), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: Colors.white)),
                                   ),
                                   Text(s.ar ? '←' : '→', style: const TextStyle(color: Colors.white)),
                                 ]),

@@ -64,7 +64,7 @@ class RuwaihaApp extends StatelessWidget {
           foregroundColor: RColors.ink,
           elevation: 0,
           centerTitle: true,
-          titleTextStyle: TextStyle(fontFamily: font, fontFamilyFallback: AppFonts.fallback(s.ar), color: RColors.ink, fontSize: 17, fontWeight: FontWeight.w800),
+          titleTextStyle: TextStyle(fontFamily: font, fontFamilyFallback: AppFonts.fallback(s.ar), color: RColors.ink, fontSize: 16, fontWeight: FontWeight.w500),
         ),
       ),
       home: s.ready ? const Shell() : const Splash(),
@@ -190,7 +190,7 @@ class _ShellState extends State<Shell> {
                             const SizedBox(height: 3),
                             Text(it.$4,
                                 maxLines: 1,
-                                style: rf(10, weight: tab == it.$1 ? FontWeight.w600 : FontWeight.w400, color: tab == it.$1 ? Colors.white : const Color(0x99FFFFFF))),
+                                style: rf(10.5, weight: tab == it.$1 ? FontWeight.w500 : FontWeight.w300, color: tab == it.$1 ? Colors.white : const Color(0x99FFFFFF))),
                           ]),
                         ),
                       ),
@@ -233,11 +233,11 @@ class BrandHeader extends StatelessWidget implements PreferredSizeWidget {
               child: Row(children: [
                 const Icon(Icons.language, size: 15, color: Colors.white),
                 const SizedBox(width: 5),
-                Text(s.ar ? 'English' : 'العربية', style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w600)),
+                Text(s.ar ? 'English' : 'العربية', style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w500)),
               ]),
             ),
             const Spacer(),
-            Text(s.ar ? 'KW · د.ك' : 'KW · KWD', style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w600)),
+            Text(s.ar ? 'KW · د.ك' : 'KW · KWD', style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w500)),
             const SizedBox(width: 14),
           ]),
         ),
@@ -251,7 +251,7 @@ class BrandHeader extends StatelessWidget implements PreferredSizeWidget {
               const SizedBox(width: 6),
             Expanded(
               child: title != null
-                  ? Text(title!, textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: RColors.ink))
+                  ? Text(title!, textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: RColors.ink))
                   : Align(
                       alignment: AlignmentDirectional.centerStart,
                       child: SizedBox(height: 44, width: 130, child: NetImage(s.logoUrl, fit: BoxFit.contain)),
@@ -292,7 +292,7 @@ class _CircleBtn extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
             decoration: BoxDecoration(color: RColors.brown, borderRadius: BorderRadius.circular(10), border: Border.all(color: Colors.white, width: 1.5)),
-            child: Text('$badge', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
+            child: Text('$badge', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600)),
           ),
         ),
     ]);

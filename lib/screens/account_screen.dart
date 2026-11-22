@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../api/api_client.dart';
 import '../api/models.dart';
 import '../config.dart';
+import '../fonts.dart';
 import '../main.dart';
 import '../state/app_state.dart';
 import '../widgets/common.dart';
@@ -34,14 +35,14 @@ class AccountScreen extends StatelessWidget {
             CircleAvatar(
               radius: 28,
               backgroundColor: Colors.white,
-              child: Text(name.isNotEmpty ? name.characters.first.toUpperCase() : 'R', style: const TextStyle(color: RColors.brown, fontWeight: FontWeight.w900, fontSize: 22)),
+              child: Text(name.isNotEmpty ? name.characters.first.toUpperCase() : 'R', style: const TextStyle(color: RColors.brown, fontWeight: FontWeight.w600, fontSize: 22)),
             ),
             const SizedBox(width: 14),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(s.signedIn ? s.t('أهلًا بك', 'Welcome') : s.t('أهلًا بك في رويحه', 'Welcome to Ruwaiha'), style: const TextStyle(color: Color(0xFFF3E3D1), fontSize: 13)),
                 Text(s.signedIn ? (name.isEmpty ? '${u['email'] ?? ''}' : name) : s.t('سجّل الدخول لمتابعة طلباتك', 'Sign in to follow your orders'),
-                    style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
+                    style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w500)),
               ]),
             ),
           ]),
@@ -128,7 +129,7 @@ class _Tile extends StatelessWidget {
           decoration: BoxDecoration(color: danger ? const Color(0xFFFBEAE6) : RColors.sand, borderRadius: BorderRadius.circular(11)),
           child: Icon(icon, color: danger ? RColors.sale : RColors.brown, size: 20),
         ),
-        title: Text(text, style: TextStyle(fontWeight: FontWeight.w700, color: c, fontSize: 14.5)),
+        title: Text(text, style: TX.title.copyWith(fontWeight: TX.regular, color: c)),
         trailing: Icon(Directionality.of(context) == TextDirection.rtl ? Icons.chevron_left_rounded : Icons.chevron_right_rounded, color: RColors.muted),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
@@ -236,13 +237,13 @@ class _InfoScreenState extends State<InfoScreen> {
                                 ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                                     const Padding(padding: EdgeInsets.only(top: 9), child: CircleAvatar(radius: 3, backgroundColor: RColors.brown)),
                                     const SizedBox(width: 10),
-                                    Expanded(child: Text(blocks[i].text, style: const TextStyle(fontSize: 14.5, height: 1.85, color: RColors.text))),
+                                    Expanded(child: Text(blocks[i].text, style: TX.body.copyWith(color: RColors.text))),
                                   ])
                                 : Text(
                                     blocks[i].text,
                                     style: blocks[i].kind == 'h'
-                                        ? const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: RColors.ink, height: 1.5)
-                                        : const TextStyle(fontSize: 14.5, height: 1.9, color: RColors.text),
+                                        ? TX.section.copyWith(color: RColors.ink, height: 1.5)
+                                        : TX.body.copyWith(color: RColors.text, height: 1.9),
                                   ),
                           ),
                         ),
@@ -289,7 +290,7 @@ class ContactScreen extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Icon(Icons.support_agent_rounded, color: Color(0xFFF7F3EE), size: 34),
               const SizedBox(height: 12),
-              Text(s.t('يسعدنا تواصلك معنا', 'We are happy to hear from you'), style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w700)),
+              Text(s.t('يسعدنا تواصلك معنا', 'We are happy to hear from you'), style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w400)),
               const SizedBox(height: 6),
               Text(s.t('لأي استفسار عن منتج أو طلب، تواصل معنا وسنرد عليك في أقرب وقت.', 'For any question about a product or an order, reach us and we will reply soon.'),
                   style: const TextStyle(color: Color(0xCCF7F3EE), fontSize: 13.5, height: 1.7, fontWeight: FontWeight.w300)),
@@ -320,7 +321,7 @@ class ContactScreen extends StatelessWidget {
                       const SizedBox(width: 14),
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(rows[i].$2, style: const TextStyle(fontWeight: FontWeight.w600, color: RColors.ink, fontSize: 14.5)),
+                          Text(rows[i].$2, style: TX.title.copyWith(color: RColors.ink)),
                           const SizedBox(height: 2),
                           Text(rows[i].$3, maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr, style: const TextStyle(color: RColors.muted, fontSize: 12.5)),
                         ]),
@@ -415,12 +416,12 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                    Text('${s.t('طلب رقم', 'Order')} #${o['id']}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                                    Text('${s.t('طلب رقم', 'Order')} #${o['id']}', style: const TextStyle(fontWeight: FontWeight.w500)),
                                     Text('${o['created_at'] ?? ''}'.split('T').first, style: const TextStyle(color: RColors.muted, fontSize: 12.5)),
                                   ]),
                                 ),
                                 Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                                  Text(money(asDouble(o['total']), s.ar), style: const TextStyle(fontWeight: FontWeight.w800, color: RColors.brown)),
+                                  Text(money(asDouble(o['total']), s.ar), style: const TextStyle(fontWeight: FontWeight.w600, color: RColors.brown)),
                                   StatusChip('${o['status'] ?? ''}'),
                                 ]),
                               ]),
@@ -453,7 +454,7 @@ class StatusChip extends StatelessWidget {
       margin: const EdgeInsets.only(top: 4),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(color: RColors.sandSoft, borderRadius: BorderRadius.circular(20), border: Border.all(color: RColors.line)),
-      child: Text(m == null ? status : (ar ? m[0] : m[1]), style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: RColors.text)),
+      child: Text(m == null ? status : (ar ? m[0] : m[1]), style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500, color: RColors.text)),
     );
   }
 }
@@ -505,9 +506,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                     return ListTile(
                       contentPadding: EdgeInsets.zero,
                       leading: ClipRRect(borderRadius: BorderRadius.circular(10), child: Container(color: RColors.sandSoft, width: 54, height: 54, child: NetImage(p.image, fit: BoxFit.contain))),
-                      title: Text(p.title(s.ar), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
+                      title: Text(p.title(s.ar), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w500)),
                       subtitle: Text('× ${it['quantity'] ?? 1}'),
-                      trailing: Text(money(asDouble(it['total'] ?? it['producttotal'] ?? it['price']), s.ar), style: const TextStyle(fontWeight: FontWeight.w800)),
+                      trailing: Text(money(asDouble(it['total'] ?? it['producttotal'] ?? it['price']), s.ar), style: const TextStyle(fontWeight: FontWeight.w600)),
                     );
                   }),
                   const Divider(height: 28),
@@ -524,9 +525,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   Widget _row(String a, String b, {bool bold = false}) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: Row(children: [
-          Text(a, style: TextStyle(color: bold ? RColors.ink : RColors.muted, fontWeight: bold ? FontWeight.w800 : FontWeight.w600)),
+          Text(a, style: TextStyle(color: bold ? RColors.ink : RColors.muted, fontWeight: bold ? FontWeight.w500 : FontWeight.w400)),
           const Spacer(),
-          Text(b, style: TextStyle(fontWeight: bold ? FontWeight.w900 : FontWeight.w700, fontSize: bold ? 17 : 14)),
+          Text(b, style: TextStyle(fontWeight: bold ? FontWeight.w600 : FontWeight.w500, fontSize: bold ? 17 : 14)),
         ]),
       );
 }

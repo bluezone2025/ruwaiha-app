@@ -48,16 +48,16 @@ class SectionTitle extends StatelessWidget {
         Row(mainAxisSize: MainAxisSize.min, children: [
           const Icon(Icons.spa_outlined, size: 15, color: RColors.brown),
           const SizedBox(width: 6),
-          Text(AppConfig.appName, style: const TextStyle(color: RColors.brown, fontSize: 12.5, fontWeight: FontWeight.w700)),
+          Text(AppConfig.appName, style: const TextStyle(color: RColors.brown, fontSize: 12.5, fontWeight: FontWeight.w500)),
         ]),
         const SizedBox(height: 4),
-        Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: RColors.ink)),
+        Text(title, textAlign: TextAlign.center, style: TX.section.copyWith(color: RColors.ink)),
         if (subtitle != null) ...[
           const SizedBox(height: 4),
           Text(subtitle!, textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, color: RColors.muted)),
         ],
         if (action != null)
-          TextButton(onPressed: onAction, child: Text(action!, style: const TextStyle(color: RColors.brown, fontWeight: FontWeight.w700))),
+          TextButton(onPressed: onAction, child: Text(action!, style: const TextStyle(color: RColors.brown, fontWeight: FontWeight.w500))),
       ]),
     );
   }
@@ -71,7 +71,7 @@ class PriceText extends StatelessWidget {
   Widget build(BuildContext context) {
     final ar = context.watch<AppState>().ar;
     return Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 6, children: [
-      Text(money(p.finalPrice, ar), style: TextStyle(fontSize: size, fontWeight: FontWeight.w800, color: RColors.ink)),
+      Text(money(p.finalPrice, ar), style: TX.price.copyWith(fontSize: size, color: RColors.ink)),
       if (p.hasDiscount)
         Text(money(p.price, ar),
             style: TextStyle(fontSize: size - 3, color: RColors.muted, decoration: TextDecoration.lineThrough)),
@@ -124,7 +124,7 @@ class ProductCard extends StatelessWidget {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
                       decoration: BoxDecoration(color: p.hasDiscount ? RColors.sale : RColors.brownDark, borderRadius: BorderRadius.circular(20)),
-                      child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w600)),
+                      child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w500)),
                     ),
                   ),
               ]),
@@ -134,7 +134,7 @@ class ProductCard extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 SizedBox(
                   height: 38,
-                  child: Text(p.title(s.ar), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: RColors.ink, height: 1.4)),
+                  child: Text(p.title(s.ar), maxLines: 2, overflow: TextOverflow.ellipsis, style: TX.cardTitle.copyWith(color: RColors.ink)),
                 ),
                 const SizedBox(height: 6),
                 Row(children: [
@@ -275,7 +275,7 @@ class EmptyState extends StatelessWidget {
             child: Icon(icon, size: 38, color: RColors.brown),
           ),
           const SizedBox(height: 16),
-          Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: RColors.ink)),
+          Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 15, fontWeight: TX.medium, color: RColors.ink)),
           if (button != null) ...[
             const SizedBox(height: 16),
             ElevatedButton(onPressed: onTap, style: darkButton(), child: Text(button!)),
@@ -303,7 +303,7 @@ ButtonStyle darkButton() => ElevatedButton.styleFrom(
       elevation: 0,
       minimumSize: const Size(140, 52),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      textStyle: AppFonts.style(size: 15, weight: FontWeight.w600),
+      textStyle: AppFonts.style(size: TX.button.fontSize, weight: TX.button.fontWeight),
     );
 
 ButtonStyle brownButton() => ElevatedButton.styleFrom(
@@ -313,7 +313,7 @@ ButtonStyle brownButton() => ElevatedButton.styleFrom(
       elevation: 0,
       minimumSize: const Size(140, 54),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      textStyle: AppFonts.style(size: 15, weight: FontWeight.w600),
+      textStyle: AppFonts.style(size: TX.button.fontSize, weight: TX.button.fontWeight),
     );
 
 /// Outlined companion button (same font, burgundy outline).
@@ -322,7 +322,7 @@ ButtonStyle lineButton() => OutlinedButton.styleFrom(
       side: const BorderSide(color: RColors.line, width: 1.2),
       minimumSize: const Size(140, 52),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      textStyle: AppFonts.style(size: 14.5, weight: FontWeight.w600),
+      textStyle: AppFonts.style(size: TX.button.fontSize, weight: TX.button.fontWeight),
     );
 
 InputDecoration field(String label, {IconData? icon}) => InputDecoration(

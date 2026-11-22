@@ -60,3 +60,24 @@ class AppFonts {
   static TextStyle style({double? size, FontWeight? weight, Color? color}) =>
       TextStyle(fontFamily: family(ar), fontFamilyFallback: fallback(ar), fontSize: size, fontWeight: weight, color: color);
 }
+
+/// The app type scale: every text role has one size and one weight, set here only.
+/// Heavy weights are kept for prices; titles are light or medium, body text is regular.
+class TX {
+  static const FontWeight light = FontWeight.w300;
+  static const FontWeight regular = FontWeight.w400;
+  static const FontWeight medium = FontWeight.w500;
+  static const FontWeight strong = FontWeight.w600;
+
+  static const TextStyle display = TextStyle(fontSize: 22, fontWeight: light, height: 1.45); // product name, hero titles
+  static const TextStyle headline = TextStyle(fontSize: 19, fontWeight: regular, height: 1.4); // banners, sheet headlines
+  static const TextStyle section = TextStyle(fontSize: 17, fontWeight: medium, height: 1.4); // "New arrivals", section heads
+  static const TextStyle title = TextStyle(fontSize: 14.5, fontWeight: medium, height: 1.45); // list rows, labels of blocks
+  static const TextStyle cardTitle = TextStyle(fontSize: 13, fontWeight: regular, height: 1.45); // product name on a card
+  static const TextStyle body = TextStyle(fontSize: 14, fontWeight: regular, height: 1.8); // descriptions, page text
+  static const TextStyle small = TextStyle(fontSize: 12.5, fontWeight: regular, height: 1.6); // secondary lines
+  static const TextStyle label = TextStyle(fontSize: 12, fontWeight: medium); // chips, links
+  static const TextStyle caption = TextStyle(fontSize: 11, fontWeight: regular); // tiny labels, nav
+  static const TextStyle price = TextStyle(fontSize: 14, fontWeight: strong); // the only heavy text on a card
+  static const TextStyle button = TextStyle(fontSize: 14, fontWeight: medium);
+}

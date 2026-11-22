@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../api/api_client.dart';
 import '../api/models.dart';
 import '../config.dart';
+import '../fonts.dart';
 import '../main.dart';
 import '../state/app_state.dart';
 import '../widgets/common.dart';
@@ -83,7 +84,7 @@ class _CartScreenState extends State<CartScreen> {
           ),
           const SizedBox(height: 14),
           Text(s.t('لا تغادر الآن، سلتك بانتظارك', 'Leaving already? Your bag is waiting'),
-              textAlign: TextAlign.center, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: RColors.ink)),
+              textAlign: TextAlign.center, style: TX.headline.copyWith(color: RColors.ink)),
           const SizedBox(height: 6),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 28),
@@ -106,7 +107,7 @@ class _CartScreenState extends State<CartScreen> {
                   child: Row(children: [
                     const Icon(Icons.auto_awesome_rounded, size: 18, color: RColors.brown),
                     const SizedBox(width: 6),
-                    Text(s.t('قد يعجبك مع طلبك', 'Goes well with your order'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: RColors.ink)),
+                    Text(s.t('قد يعجبك مع طلبك', 'Goes well with your order'), style: TX.title.copyWith(color: RColors.ink)),
                   ]),
                 ),
                 const SizedBox(height: 12),
@@ -204,7 +205,7 @@ class _CartScreenState extends State<CartScreen> {
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                                 Expanded(
-                                  child: Text(p.title(s.ar), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, color: RColors.ink, height: 1.4)),
+                                  child: Text(p.title(s.ar), maxLines: 2, overflow: TextOverflow.ellipsis, style: TX.cardTitle.copyWith(fontSize: 13.5, color: RColors.ink)),
                                 ),
                                 InkWell(
                                   customBorder: const CircleBorder(),
@@ -217,7 +218,7 @@ class _CartScreenState extends State<CartScreen> {
                                     style: const TextStyle(color: RColors.muted, fontSize: 12.5)),
                               const SizedBox(height: 10),
                               Row(children: [
-                                Expanded(child: Text(money(line, s.ar), style: const TextStyle(fontWeight: FontWeight.w700, color: RColors.brown, fontSize: 15))),
+                                Expanded(child: Text(money(line, s.ar), style: TX.price.copyWith(color: RColors.brown, fontSize: 14.5))),
                                 QtyStepper(
                                   height: 40,
                                   value: qty,
@@ -248,7 +249,7 @@ class _CartScreenState extends State<CartScreen> {
                           duration: const Duration(milliseconds: 250),
                           transitionBuilder: (c, a) => FadeTransition(opacity: a, child: SlideTransition(position: Tween(begin: const Offset(0, .4), end: Offset.zero).animate(a), child: c)),
                           child: Text(money(cart.subtotal, s.ar),
-                              key: ValueKey(cart.subtotal), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 19, color: RColors.ink)),
+                              key: ValueKey(cart.subtotal), style: TX.price.copyWith(fontSize: 18, color: RColors.ink)),
                         ),
                       ]),
                       const SizedBox(height: 12),

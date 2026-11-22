@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../api/api_client.dart';
 import '../api/models.dart';
 import '../config.dart';
+import '../fonts.dart';
 import '../state/app_state.dart';
 import '../widgets/common.dart';
 import '../widgets/effects.dart';
@@ -204,13 +205,13 @@ class _ProductScreenState extends State<ProductScreen> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                         decoration: BoxDecoration(color: const Color(0x0F6B1024), borderRadius: BorderRadius.circular(20)),
-                        child: Text(prod.categoryTitle(s.ar), style: const TextStyle(color: RColors.brown, fontWeight: FontWeight.w600, fontSize: 11.5)),
+                        child: Text(prod.categoryTitle(s.ar), style: const TextStyle(color: RColors.brown, fontWeight: FontWeight.w500, fontSize: 11.5)),
                       ),
                     const Spacer(),
                     _StockPill(prod),
                   ]),
                   const SizedBox(height: 12),
-                  Text(prod.title(s.ar), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: RColors.ink, height: 1.4)),
+                  Text(prod.title(s.ar), style: TX.display.copyWith(color: RColors.ink)),
                   const SizedBox(height: 10),
                   PriceText(prod, size: 21),
                   if (colors.isNotEmpty) ...[
@@ -235,7 +236,7 @@ class _ProductScreenState extends State<ProductScreen> {
                               border: Border.all(color: on ? RColors.brown : RColors.line, width: on ? 1.4 : 1),
                             ),
                             child: Text(name.isEmpty ? '#${c['id']}' : name,
-                                style: TextStyle(fontSize: 13, fontWeight: on ? FontWeight.w600 : FontWeight.w400, color: out ? RColors.muted : (on ? RColors.brown : RColors.ink))),
+                                style: TextStyle(fontSize: 13, fontWeight: on ? FontWeight.w500 : FontWeight.w400, color: out ? RColors.muted : (on ? RColors.brown : RColors.ink))),
                           ),
                         );
                       }).toList(),
@@ -245,7 +246,7 @@ class _ProductScreenState extends State<ProductScreen> {
                     const SizedBox(height: 24),
                     _Label(s.t('الوصف', 'Description')),
                     const SizedBox(height: 8),
-                    Text(prod.details(s.ar), style: const TextStyle(fontSize: 14.5, height: 1.85, color: RColors.text)),
+                    Text(prod.details(s.ar), style: TX.body.copyWith(color: RColors.text)),
                   ],
                   if (notes.isNotEmpty) ...[
                     const SizedBox(height: 24),
@@ -261,7 +262,7 @@ class _ProductScreenState extends State<ProductScreen> {
                             decoration: BoxDecoration(border: k == notes.length - 1 ? null : const Border(bottom: BorderSide(color: RColors.line))),
                             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                               SizedBox(width: 92, child: Text(notes[k].key, style: const TextStyle(color: RColors.muted, fontSize: 13))),
-                              Expanded(child: Text(notes[k].value, style: const TextStyle(fontWeight: FontWeight.w600, color: RColors.ink, fontSize: 13.5))),
+                              Expanded(child: Text(notes[k].value, style: const TextStyle(fontWeight: FontWeight.w500, color: RColors.ink, fontSize: 13.5))),
                             ]),
                           ),
                       ]),
@@ -276,7 +277,7 @@ class _ProductScreenState extends State<ProductScreen> {
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-              child: Text(s.t('قد يعجبك أيضاً', 'You may also like'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: RColors.ink)),
+              child: Text(s.t('قد يعجبك أيضاً', 'You may also like'), style: TX.section.copyWith(color: RColors.ink)),
             ),
           ),
           SliverToBoxAdapter(child: ProductStrip(related.take(10).toList())),
@@ -353,7 +354,7 @@ class _Label extends StatelessWidget {
   final String text;
   const _Label(this.text);
   @override
-  Widget build(BuildContext context) => Text(text, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15.5, color: RColors.ink));
+  Widget build(BuildContext context) => Text(text, style: TX.title.copyWith(color: RColors.ink));
 }
 
 class _StockPill extends StatelessWidget {
@@ -368,7 +369,7 @@ class _StockPill extends StatelessWidget {
       Container(width: 7, height: 7, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
       const SizedBox(width: 6),
       Text(ok ? s.t('متوفر', 'In stock') : (p.comingSoon ? s.t('قريبًا', 'Coming soon') : s.t('نفدت الكمية', 'Sold out')),
-          style: TextStyle(color: c, fontWeight: FontWeight.w600, fontSize: 12.5)),
+          style: TextStyle(color: c, fontWeight: FontWeight.w500, fontSize: 12.5)),
     ]);
   }
 }
@@ -422,7 +423,7 @@ Future<void> showAddedSheet(BuildContext context, Product p, List<Product> sugge
                     child: const Icon(Icons.check_circle_rounded, color: Color(0xFF15803D), size: 20),
                   ),
                   const SizedBox(width: 6),
-                  Text(s.t('تمت الإضافة إلى سلتك', 'Added to your bag'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: RColors.ink)),
+                  Text(s.t('تمت الإضافة إلى سلتك', 'Added to your bag'), style: TX.title.copyWith(color: RColors.ink)),
                 ]),
                 const SizedBox(height: 4),
                 Text(p.title(s.ar), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: RColors.muted, fontSize: 13)),
@@ -461,7 +462,7 @@ Future<void> showAddedSheet(BuildContext context, Product p, List<Product> sugge
             child: Row(children: [
               const Icon(Icons.auto_awesome_rounded, size: 18, color: RColors.brown),
               const SizedBox(width: 6),
-              Text(s.t('اقتراحات تكمّل اختيارك', 'Picked to go with it'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: RColors.ink)),
+              Text(s.t('اقتراحات تكمّل اختيارك', 'Picked to go with it'), style: TX.title.copyWith(color: RColors.ink)),
             ]),
           ),
           const SizedBox(height: 12),
@@ -545,7 +546,7 @@ class _ImageViewerState extends State<ImageViewer> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   decoration: BoxDecoration(color: const Color(0x33FFFFFF), borderRadius: BorderRadius.circular(20)),
-                  child: Text('${i + 1} / ${widget.images.length}', style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
+                  child: Text('${i + 1} / ${widget.images.length}', style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w500)),
                 ),
             ]),
           ),
@@ -577,7 +578,7 @@ class QtyStepper extends StatelessWidget {
           child: AnimatedSwitcher(
             duration: const Duration(milliseconds: 200),
             transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
-            child: Text('$value', key: ValueKey(value), textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+            child: Text('$value', key: ValueKey(value), textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 15)),
           ),
         ),
         b(Icons.add_rounded, onPlus),

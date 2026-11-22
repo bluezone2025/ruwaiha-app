@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import '../api/api_client.dart';
 import '../config.dart';
+import '../fonts.dart';
 import '../state/app_state.dart';
 import '../widgets/common.dart';
 import '../widgets/effects.dart';
@@ -65,7 +66,7 @@ class _AuthShell extends StatelessWidget {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('RUWAIHA', style: AppFontsLabel.style),
                   const SizedBox(height: 10),
-                  Text(title, style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w600, height: 1.3)),
+                  Text(title, style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w300, height: 1.35)),
                   const SizedBox(height: 6),
                   Text(subtitle, style: const TextStyle(color: Color(0xCCF7F3EE), fontSize: 14, fontWeight: FontWeight.w300, height: 1.6)),
                 ]),
@@ -341,7 +342,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           Text(s.t('لديك حساب؟', 'Have an account?'), style: const TextStyle(color: RColors.muted, fontSize: 13)),
           TextButton(
             onPressed: () => Navigator.of(context).maybePop(),
-            child: Text(s.t('تسجيل الدخول', 'Sign in'), style: const TextStyle(color: RColors.brown, fontWeight: FontWeight.w600, fontSize: 13)),
+            child: Text(s.t('تسجيل الدخول', 'Sign in'), style: const TextStyle(color: RColors.brown, fontWeight: FontWeight.w500, fontSize: 13)),
           ),
         ]),
       ],
@@ -454,7 +455,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  Text(s.t('تحقق من بريدك', 'Check your inbox'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: RColors.ink)),
+                  Text(s.t('تحقق من بريدك', 'Check your inbox'), style: TX.headline.copyWith(color: RColors.ink)),
                   const SizedBox(height: 6),
                   Text(
                     s.t('إذا كان البريد ${email.text.trim()} مسجلاً لدينا فستصلك رسالة فيها رابط تعيين كلمة مرور جديدة. تحقق أيضاً من مجلد الرسائل غير المرغوبة.',

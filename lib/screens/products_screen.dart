@@ -6,6 +6,7 @@ import '../api/models.dart';
 import '../config.dart';
 import '../main.dart';
 import '../state/app_state.dart';
+import '../fonts.dart';
 import '../widgets/common.dart';
 import 'home_screen.dart';
 import '../widgets/effects.dart';
@@ -102,7 +103,7 @@ class _PagedProductsState extends State<PagedProducts> {
       builder: (ctx) => Padding(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(s.t('ترتيب حسب', 'Sort by'), style: rf(18, weight: FontWeight.w700)),
+          Text(s.t('ترتيب حسب', 'Sort by'), style: rf(TX.section.fontSize!, weight: TX.section.fontWeight!)),
           const SizedBox(height: 16),
           for (final o in opts)
             Padding(
@@ -123,7 +124,7 @@ class _PagedProductsState extends State<PagedProducts> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(o.$2,
-                          style: rf(14.5, weight: o.$1 == current ? FontWeight.w600 : FontWeight.w400, color: o.$1 == current ? RD.ruby : RD.charcoal)),
+                          style: rf(14.5, weight: o.$1 == current ? FontWeight.w500 : FontWeight.w400, color: o.$1 == current ? RD.ruby : RD.charcoal)),
                     ),
                     Icon(o.$1 == current ? Icons.check_circle_rounded : Icons.radio_button_unchecked,
                         size: 22, color: o.$1 == current ? RD.ruby : RD.stone300),
@@ -166,7 +167,7 @@ class _PagedProductsState extends State<PagedProducts> {
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     const Icon(Icons.tune_rounded, size: 17, color: RD.charcoal),
                     const SizedBox(width: 6),
-                    Text(sortLabel(s), style: rf(12.5, weight: FontWeight.w600)),
+                    Text(sortLabel(s), style: rf(12.5, weight: FontWeight.w500)),
                   ]),
                 ),
               ),

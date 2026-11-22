@@ -159,10 +159,10 @@ class OrderDoneScreen extends StatelessWidget {
               Text(
                 ok ? s.t('تم استلام طلبك بنجاح', 'Your order has been received') : s.t('لم تكتمل عملية الدفع', 'The payment was not completed'),
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: RColors.ink),
+                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w400, color: RColors.ink),
               ),
               const SizedBox(height: 8),
-              if (orderId > 0) Text('${s.t('رقم الطلب', 'Order number')}: #$orderId', style: const TextStyle(color: RColors.muted, fontWeight: FontWeight.w700)),
+              if (orderId > 0) Text('${s.t('رقم الطلب', 'Order number')}: #$orderId', style: const TextStyle(color: RColors.muted, fontWeight: FontWeight.w500)),
               const SizedBox(height: 8),
               Text(
                 ok
@@ -185,7 +185,7 @@ class OrderDoneScreen extends StatelessWidget {
                     nav.popUntil((r) => r.isFirst);
                     nav.push(MaterialPageRoute(builder: (_) => const OrdersScreen()));
                   },
-                  child: Text(s.t('عرض طلباتي', 'View my orders'), style: const TextStyle(color: RColors.brown, fontWeight: FontWeight.w700)),
+                  child: Text(s.t('عرض طلباتي', 'View my orders'), style: const TextStyle(color: RColors.brown, fontWeight: FontWeight.w500)),
                 ),
               ],
             ]),

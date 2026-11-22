@@ -256,7 +256,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                               activeColor: RColors.brown,
                               contentPadding: EdgeInsets.zero,
                               onChanged: (v) => setState(() => deliveryType = v),
-                              title: Text('${(s.ar ? t['description_ar'] : t['description_en']) ?? t['description'] ?? t['value']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                              title: Text('${(s.ar ? t['description_ar'] : t['description_en']) ?? t['description'] ?? t['value']}', style: const TextStyle(fontWeight: FontWeight.w500)),
                               subtitle: Text(money(asDouble(t['cost']), s.ar)),
                             ))
                         .toList(),
@@ -269,7 +269,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     activeColor: RColors.brown,
                     contentPadding: EdgeInsets.zero,
                     onChanged: (v) => setState(() => payment = v!),
-                    title: Text(s.t('الدفع الإلكتروني (كي نت / بطاقة)', 'Online payment (KNET / card)'), style: const TextStyle(fontWeight: FontWeight.w700)),
+                    title: Text(s.t('الدفع الإلكتروني (كي نت / بطاقة)', 'Online payment (KNET / card)'), style: const TextStyle(fontWeight: FontWeight.w500)),
                   ),
                   RadioListTile<String>(
                     value: 'cash',
@@ -277,7 +277,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     activeColor: RColors.brown,
                     contentPadding: EdgeInsets.zero,
                     onChanged: (v) => setState(() => payment = v!),
-                    title: Text(s.t('الدفع عند الاستلام', 'Cash on delivery'), style: const TextStyle(fontWeight: FontWeight.w700)),
+                    title: Text(s.t('الدفع عند الاستلام', 'Cash on delivery'), style: const TextStyle(fontWeight: FontWeight.w500)),
                   ),
                 ]),
                 _Box(title: s.t('كوبون الخصم', 'Coupon'), children: [
@@ -319,9 +319,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   Widget _sum(String a, String b, {bool bold = false}) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 3),
         child: Row(children: [
-          Text(a, style: TextStyle(color: bold ? RColors.ink : RColors.muted, fontWeight: bold ? FontWeight.w800 : FontWeight.w600)),
+          Text(a, style: TextStyle(color: bold ? RColors.ink : RColors.muted, fontWeight: bold ? FontWeight.w500 : FontWeight.w400)),
           const Spacer(),
-          Text(b, style: TextStyle(fontWeight: bold ? FontWeight.w900 : FontWeight.w700, fontSize: bold ? 17 : 14)),
+          Text(b, style: TextStyle(fontWeight: bold ? FontWeight.w600 : FontWeight.w500, fontSize: bold ? 17 : 14)),
         ]),
       );
 }
@@ -337,7 +337,7 @@ class _Box extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: RColors.line)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5, color: RColors.ink)),
+        Text(title, style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 15.5, color: RColors.ink)),
         const SizedBox(height: 12),
         ...children,
       ]),
