@@ -69,8 +69,12 @@ class HomeFooter extends StatelessWidget {
           ),
         );
 
-    Widget logoOrName(Color color) => bz.logo.isNotEmpty
-        ? SizedBox(height: 40, width: 150, child: NetImage(bz.logo, fit: BoxFit.contain))
+    Widget logoOrName(Color color, {bool plate = false}) => bz.logo.isNotEmpty
+        ? Container(
+            padding: plate ? const EdgeInsets.symmetric(horizontal: 14, vertical: 8) : EdgeInsets.zero,
+            decoration: plate ? BoxDecoration(color: const Color(0xF2FFFFFF), borderRadius: BorderRadius.circular(Tokens.r(14))) : null,
+            child: SizedBox(height: 40, width: 150, child: NetImage(bz.logo, fit: BoxFit.contain)),
+          )
         : Text(name, style: AppFonts.style(size: 20, weight: FontWeight.w500, color: color));
 
     if (style == 'social') {
@@ -106,7 +110,7 @@ class HomeFooter extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(24, 30, 24, 26),
         decoration: BoxDecoration(color: RColors.brownDark, borderRadius: BorderRadius.vertical(top: Radius.circular(Tokens.r(30)))),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          logoOrName(Colors.white),
+          logoOrName(Colors.white, plate: true),
           if (about.isNotEmpty) ...[
             const SizedBox(height: 10),
             Text(about, style: AppFonts.style(size: 13, color: const Color(0xCCFFFFFF))),

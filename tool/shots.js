@@ -70,10 +70,11 @@ const FOOT = { about_ar: 'متجر تجريبي لعرض أشكال التطبي
     await open('products')();
     await p.waitForTimeout(3500);
     await p.mouse.click(155, 128);
+    await p.mouse.move(380, 400);
   });
   await shot('home-again', {}, open('home'));
   for (const s of ['fade', 'zoom', 'type', 'image']) {
-    await send({ splash: { style: s, image: 'https://test15.bluezoneos.com/uploads/settings/x.jpg' } });
+    await send({ splash: { style: s, image: (cfg0.hero && cfg0.hero.image) || '' } });
     await p.waitForTimeout(1500);
     await msg({ type: 'bz-sim-splash' });
     await p.waitForTimeout(1200);
