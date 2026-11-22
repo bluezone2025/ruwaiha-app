@@ -1,0 +1,19 @@
+# Compile check for design branches (studio-*): analyze + web build, no artifact.
+# The live simulator only uses web.yml runs on main, so these runs never reach the platform.
+name: Studio branch check
+
+on:
+  push:
+    branches: ['studio-*']
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: bash tool/setup.sh
+      - run: flutter analyze --no-fatal-infos --no-fatal-warnings lib
+      - run: flutter build web --release --base-href /app-sim/ --dart-define=BZ_PLATFORM=https://bluezoneos.com
