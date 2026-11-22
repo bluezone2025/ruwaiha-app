@@ -145,8 +145,13 @@ class Splash extends StatelessWidget {
     final image = bz.opt('splash', 'image', '');
     final logo = bz.logo;
 
+    // a logo sits on a light plate so a dark logo still shows on the dark background
     Widget mark({double size = 40}) => logo.isNotEmpty
-        ? SizedBox(height: size * 2.2, width: size * 5, child: NetImage(logo, fit: BoxFit.contain))
+        ? Container(
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 16),
+            decoration: BoxDecoration(color: const Color(0xF2FFFFFF), borderRadius: BorderRadius.circular(Tokens.r(22))),
+            child: SizedBox(height: size * 1.5, width: size * 4, child: NetImage(logo, fit: BoxFit.contain)),
+          )
         : Text(name, textAlign: TextAlign.center, style: rf(size, weight: FontWeight.w300, color: RD.cream));
     const loader = SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 1.6, color: Color(0xCCF7F3EE)));
     Widget subLine() => sub.isEmpty || sub == name
@@ -308,9 +313,10 @@ class _ShellState extends State<Shell> {
         row.insert(
           (row.length / 2).ceil(),
           Expanded(
-            child: Center(
+            child: Align(
+              alignment: Alignment.bottomCenter,
               child: Transform.translate(
-                offset: const Offset(0, -14),
+                offset: const Offset(0, -18),
                 child: CartTarget(
                   child: Pressable(
                     onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CartScreen())),
@@ -350,7 +356,7 @@ class _ShellState extends State<Shell> {
           border: Border(top: BorderSide(color: Color(0x14000000))),
           boxShadow: [BoxShadow(color: Color(0x14000000), blurRadius: 18, offset: Offset(0, -4))],
         ),
-        child: SafeArea(top: false, child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: row)),
+        child: SafeArea(top: false, child: SizedBox(height: 66, child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: row))),
       );
     }
     final iconsOnly = style == 'icons';
