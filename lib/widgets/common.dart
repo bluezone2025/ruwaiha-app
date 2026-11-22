@@ -1,9 +1,11 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../api/api_client.dart';
 import '../api/models.dart';
+import '../app_config.dart';
 import '../config.dart';
 import '../fonts.dart';
 import '../screens/product_screen.dart';
@@ -20,6 +22,18 @@ class NetImage extends StatelessWidget {
   Widget build(BuildContext context) {
     if (url.isEmpty) {
       return Container(width: width, height: height, color: RColors.sandSoft, child: const Icon(Icons.image_outlined, color: RColors.muted));
+    }
+    if (kIsWeb) {
+      // Web build (studio simulator): store photos come from another domain, so let the browser draw
+      // them itself when the store sends no CORS headers.
+      return Image.network(
+        url,
+        fit: fit,
+        width: width,
+        height: height,
+        webHtmlElementStrategy: WebHtmlElementStrategy.prefer,
+        errorBuilder: (_, __, ___) => Container(color: RColors.sandSoft, child: const Icon(Icons.image_not_supported_outlined, color: RColors.muted)),
+      );
     }
     return CachedNetworkImage(
       imageUrl: url,
@@ -94,12 +108,12 @@ class ProductCard extends StatelessWidget {
     final label = p.hasDiscount ? s.t('خصم', 'Sale') : badge;
     return DecoratedBox(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(Tokens.r(18)),
         boxShadow: const [BoxShadow(color: Color(0x0F3B0813), blurRadius: 18, offset: Offset(0, 8))],
       ),
       child: Material(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
+        color: RColors.surface,
+        borderRadius: BorderRadius.circular(Tokens.r(18)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProductScreen(productId: p.id, preview: p))),

@@ -1,10 +1,13 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 
+import 'app_config.dart';
 import 'config.dart';
 import 'fonts.dart';
+import 'sim/sim_bridge.dart';
 import 'screens/account_screen.dart';
 import 'screens/cart_screen.dart';
 import 'screens/categories_screen.dart';
@@ -16,10 +19,14 @@ import 'widgets/effects.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await AppFonts.load();
+  // The studio simulator opens the web build with ?key=...&api=...&preview=1
+  final q = kIsWeb ? Uri.base.queryParameters : const <String, String>{};
+  await Future.wait([AppFonts.load(), BzApp.instance.init(overrideKey: q['key'], overrideApi: q['api'])]);
+  if (kIsWeb && q['preview'] == '1') startSimulatorBridge();
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(statusBarColor: Colors.transparent, statusBarIconBrightness: Brightness.light));
   runApp(MultiProvider(
     providers: [
+      ChangeNotifierProvider<BzApp>.value(value: BzApp.instance),
       ChangeNotifierProvider(create: (_) => AppState()..init()),
       ChangeNotifierProvider(create: (_) => CartState()),
       ChangeNotifierProvider(create: (_) => WishlistState()),
@@ -34,6 +41,7 @@ class RuwaihaApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
+    final bz = context.watch<BzApp>();
     AppFonts.ar = s.ar;
     final font = AppFonts.family(s.ar);
     final base = ThemeData(
@@ -67,7 +75,16 @@ class RuwaihaApp extends StatelessWidget {
           titleTextStyle: TextStyle(fontFamily: font, fontFamilyFallback: AppFonts.fallback(s.ar), color: RColors.ink, fontSize: 16, fontWeight: FontWeight.w500),
         ),
       ),
-      home: s.ready ? const Shell() : const Splash(),
+      // Text size from the platform design, on top of the phone's own setting.
+      builder: (context, child) {
+        final mq = MediaQuery.of(context);
+        return MediaQuery(
+          data: mq.copyWith(textScaler: TextScaler.linear(mq.textScaler.scale(1) * Tokens.scale)),
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
+      // A new design from the platform rebuilds every screen with it.
+      home: KeyedSubtree(key: ValueKey(bz.revision), child: s.ready ? const Shell() : const Splash()),
     );
   }
 }
@@ -96,7 +113,7 @@ class Splash extends StatelessWidget {
     return Scaffold(
       body: Container(
         decoration: const BoxDecoration(
-          gradient: RadialGradient(center: Alignment(0.5, -0.4), radius: 1.3, colors: [Color(0xFF7D1029), Color(0xFF3E0712), Color(0xFF170207)], stops: [0, .5, 1]),
+          gradient: RadialGradient(center: Alignment(0.5, -0.4), radius: 1.3, colors: [TokColor.heroLight, TokColor.hero, TokColor.heroDeep], stops: [0, .5, 1]),
         ),
         child: Center(
           child: Reveal(
@@ -168,7 +185,7 @@ class _ShellState extends State<Shell> {
                 boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 30, offset: Offset(0, 12))],
               ),
               child: Row(children: [
-                for (final it in items)
+                for (final it in items.where((it) => (it.$1 != 1 || BzApp.instance.nav('collection')) && (it.$1 != 2 || BzApp.instance.nav('wishlist'))))
                   Expanded(
                     child: Semantics(
                       button: true,

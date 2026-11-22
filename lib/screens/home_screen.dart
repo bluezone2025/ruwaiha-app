@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../api/api_client.dart';
 import '../api/models.dart';
+import '../app_config.dart';
 import '../config.dart';
 import '../fonts.dart';
 import '../state/app_state.dart';
@@ -20,16 +21,16 @@ import 'search_screen.dart';
 
 /// Colours of the new home design (Ruwaiha Haute Parfumerie).
 class RD {
-  static const Color burgundy = Color(0xFF3B0813);
-  static const Color garnet = Color(0xFF24040B);
-  static const Color ruby = Color(0xFF6B1024);
+  static const Color burgundy = TokColor('hero', 0xFF3B0813);
+  static const Color garnet = TokColor.garnet;
+  static const Color ruby = TokColor('primary', 0xFF6B1024);
   static const Color cream = Color(0xFFF7F3EE);
-  static const Color softCream = Color(0xFFFAF7F2);
-  static const Color charcoal = Color(0xFF1A1817);
-  static const Color gold = Color(0xFFC8A367);
+  static const Color softCream = TokColor('background', 0xFFFAF7F2);
+  static const Color charcoal = TokColor('text', 0xFF1A1817);
+  static const Color gold = TokColor('accent', 0xFFC8A367);
   static const Color pill = Color(0xFFF8EFEA);
-  static const Color navBg = Color(0xFF1F060C);
-  static const Color navOn = Color(0xFF4D0C19);
+  static const Color navBg = TokColor('heroDark', 0xFF1F060C);
+  static const Color navOn = TokColor('navOn', 0xFF4D0C19);
   static const Color stone100 = Color(0xFFF5F5F4);
   static const Color stone200 = Color(0xFFE7E5E4);
   static const Color stone300 = Color(0xFFD6D3D1);
@@ -134,6 +135,85 @@ class _HomeScreenState extends State<HomeScreen> {
     final offers = cats.where(_isOffers).toList();
     final gifts = cats.where(_isGifts).toList();
 
+    final bz = context.watch<BzApp>();
+    final brand = bz.brandName(s.ar).isNotEmpty ? bz.brandName(s.ar) : AppConfig.appName;
+
+    // The home page is built from the blocks set in the platform's App Studio (order + on/off).
+    // Without a design from the platform every block shows, in the built-in order.
+    Widget pad(List<Widget> children) => Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+        );
+    final blocks = <Widget>[];
+    for (final b in bz.home) {
+      if (b['on'] == false) continue;
+      switch ('${b['type']}') {
+        case 'hero':
+          blocks.add(_Hero(items: hero));
+          blocks.add(const SizedBox(height: 28));
+          break;
+        case 'categories':
+          if (bento.isNotEmpty) {
+            blocks.add(pad([
+              Reveal(child: _Head(s.t('تسوّق حسب المجموعة', 'Shop by collection'))),
+              const SizedBox(height: 16),
+              Reveal(index: 1, child: _Bento(bento)),
+            ]));
+          }
+          break;
+        case 'new_arrivals':
+          if (arrivals.isNotEmpty) {
+            blocks.add(pad([
+              _Head(s.t('وصل حديثاً', 'New arrivals'), link: s.t('مشاهدة المزيد', 'See more'), onLink: () => _openAll(context)),
+              const SizedBox(height: 12),
+              _Grid(arrivals, badge: s.t('جديد', 'New')),
+            ]));
+          }
+          break;
+        case 'offers':
+          if (offers.isNotEmpty) blocks.add(pad([Reveal(child: _OffersBanner(offers.first))]));
+          break;
+        case 'curated':
+          if (curated.isNotEmpty) {
+            blocks.add(pad([
+              _Head(
+                s.t('مختارات $brand', '$brand selections'),
+                sub: s.t('توليفات استثنائية صُممت لأصحاب الذوق الرفيع', 'Exceptional blends for refined taste'),
+                link: s.t('عرض الكل', 'View all'),
+                onLink: () => _openAll(context),
+                strongLink: true,
+              ),
+              const SizedBox(height: 12),
+              _Grid(curated),
+            ]));
+          }
+          break;
+        case 'featured_ad':
+          if (ads.isNotEmpty) blocks.add(pad([Reveal(child: _FeaturedAd(ads.first))]));
+          break;
+        case 'all_products':
+          blocks.add(pad([
+            Center(
+              child: Pressable(
+                onTap: () => _openAll(context),
+                child: Container(
+                  height: 50,
+                  padding: const EdgeInsets.symmetric(horizontal: 26),
+                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(26), border: Border.all(color: RD.charcoal)),
+                  alignment: Alignment.center,
+                  child: Text(s.t('عرض كل المنتجات', 'View all products'), style: rf(14, weight: TX.medium)),
+                ),
+              ),
+            ),
+          ]));
+          break;
+      }
+    }
+    if (blocks.isEmpty || bz.home.first['type'] != 'hero' || bz.home.first['on'] == false) {
+      blocks.insert(0, SizedBox(height: MediaQuery.of(context).padding.top + 16));
+    }
+    if (gifts.isNotEmpty) blocks.add(pad([_GiftBanner(gifts.first)]));
+
     return Scaffold(
       backgroundColor: RD.softCream,
       body: RefreshIndicator(
@@ -142,47 +222,7 @@ class _HomeScreenState extends State<HomeScreen> {
         child: ListView(
           padding: EdgeInsets.zero,
           physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
-          children: [
-            _Hero(items: hero),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 28, 20, 28),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                if (bento.isNotEmpty) ...[
-                  Reveal(child: _Head(s.t('تسوّق حسب المجموعة', 'Shop by collection'))),
-                  const SizedBox(height: 16),
-                  Reveal(index: 1, child: _Bento(bento)),
-                  const SizedBox(height: 28),
-                ],
-                if (arrivals.isNotEmpty) ...[
-                  _Head(s.t('وصل حديثاً', 'New arrivals'), link: s.t('مشاهدة المزيد', 'See more'), onLink: () => _openAll(context)),
-                  const SizedBox(height: 12),
-                  _Grid(arrivals, badge: s.t('جديد', 'New')),
-                  const SizedBox(height: 28),
-                ],
-                if (offers.isNotEmpty) ...[
-                  Reveal(child: _OffersBanner(offers.first)),
-                  const SizedBox(height: 28),
-                ],
-                if (curated.isNotEmpty) ...[
-                  _Head(
-                    s.t('مختارات رويحه', 'Ruwaiha selections'),
-                    sub: s.t('توليفات استثنائية صُممت لأصحاب الذوق الرفيع', 'Exceptional blends for refined taste'),
-                    link: s.t('عرض الكل', 'View all'),
-                    onLink: () => _openAll(context),
-                    strongLink: true,
-                  ),
-                  const SizedBox(height: 12),
-                  _Grid(curated),
-                  const SizedBox(height: 28),
-                ],
-                if (ads.isNotEmpty) ...[
-                  Reveal(child: _FeaturedAd(ads.first)),
-                  const SizedBox(height: 28),
-                ],
-                if (gifts.isNotEmpty) _GiftBanner(gifts.first),
-              ]),
-            ),
-          ],
+          children: blocks,
         ),
       ),
     );
@@ -236,7 +276,7 @@ class _HeroState extends State<_Hero> {
           gradient: RadialGradient(
             center: Alignment(0.5, -0.4),
             radius: 1.25,
-            colors: [Color(0xFF7D1029), Color(0xFF3E0712), Color(0xFF170207)],
+            colors: [TokColor.heroLight, TokColor.hero, TokColor.heroDeep],
             stops: [0, .5, 1],
           ),
         ),
@@ -299,11 +339,11 @@ class _HeroState extends State<_Hero> {
                   child: GestureDetector(
                     onLongPress: () => s.setLang(s.ar ? 'en' : 'ar'),
                     child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      Text(AppConfig.appName, style: rf(12, weight: FontWeight.w300, color: const Color(0xCCF7F3EE), spacing: 1.5)),
+                      Text(context.watch<BzApp>().brandName(s.ar).isNotEmpty ? context.watch<BzApp>().brandName(s.ar) : AppConfig.appName, style: rf(12, weight: FontWeight.w300, color: const Color(0xCCF7F3EE), spacing: 1.5)),
                       const SizedBox(width: 8),
                       const _Monogram(size: 24, color: RD.cream),
                       const SizedBox(width: 8),
-                      Text('RUWAIHA', style: rf(10, weight: FontWeight.w300, color: const Color(0xB3F7F3EE), spacing: 1.2)),
+                      Text((context.watch<BzApp>().brandName(false).isNotEmpty ? context.watch<BzApp>().brandName(false) : 'RUWAIHA').toUpperCase(), style: rf(10, weight: FontWeight.w300, color: const Color(0xB3F7F3EE), spacing: 1.2)),
                     ]),
                   ),
                 ),
@@ -629,7 +669,7 @@ class _Tile extends StatelessWidget {
     return GestureDetector(
       onTap: () => _openCategory(context, c),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(Tokens.r(16)),
         child: Stack(fit: StackFit.expand, children: [
           Container(color: const Color(0xFF2C1D11), child: NetImage(c.image)),
           const DecoratedBox(
@@ -704,7 +744,7 @@ class _FeaturedAd extends StatelessWidget {
     return Pressable(
       onTap: () => _open(context),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(Tokens.r(22)),
         child: AspectRatio(
           aspectRatio: 4 / 3,
           child: Stack(fit: StackFit.expand, children: [
@@ -774,7 +814,7 @@ class _HomeSkeleton extends StatelessWidget {
         Container(
           height: top + 520,
           decoration: const BoxDecoration(
-            gradient: RadialGradient(center: Alignment(0.5, -0.4), radius: 1.25, colors: [Color(0xFF7D1029), Color(0xFF3E0712), Color(0xFF170207)], stops: [0, .5, 1]),
+            gradient: RadialGradient(center: Alignment(0.5, -0.4), radius: 1.25, colors: [TokColor.heroLight, TokColor.hero, TokColor.heroDeep], stops: [0, .5, 1]),
             borderRadius: BorderRadius.vertical(bottom: Radius.circular(36)),
           ),
           child: Center(
@@ -811,12 +851,12 @@ class _OffersBanner extends StatelessWidget {
     return GestureDetector(
       onTap: () => _openCategory(context, c),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(Tokens.r(16)),
         child: Container(
           decoration: BoxDecoration(
-            gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [RD.garnet, RD.burgundy, Color(0xFF120206)]),
+            gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [RD.garnet, RD.burgundy, TokColor.heroDeep]),
             border: Border.all(color: const Color(0x66881337)),
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(Tokens.r(16)),
           ),
           child: Stack(children: [
             const Positioned(
@@ -892,7 +932,7 @@ class _GiftBanner extends StatelessWidget {
       child: Container(
         height: 110,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(Tokens.r(16)),
           border: Border.all(color: RD.stone200),
           gradient: const LinearGradient(begin: Alignment.centerRight, end: Alignment.centerLeft, colors: [Color(0xFFDED5CB), Color(0xFFEFE9E1)]),
         ),

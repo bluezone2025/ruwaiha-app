@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 
 import '../api/api_client.dart';
+import '../app_config.dart';
 import '../config.dart';
 import '../fonts.dart';
 import '../state/app_state.dart';
@@ -29,7 +30,7 @@ class _AuthShell extends StatelessWidget {
         Container(
           height: top + 300,
           decoration: const BoxDecoration(
-            gradient: RadialGradient(center: Alignment(0.6, -0.6), radius: 1.3, colors: [Color(0xFF7D1029), Color(0xFF3E0712), Color(0xFF170207)], stops: [0, .5, 1]),
+            gradient: RadialGradient(center: Alignment(0.6, -0.6), radius: 1.3, colors: [TokColor.heroLight, TokColor.hero, TokColor.heroDeep], stops: [0, .5, 1]),
           ),
           child: Stack(children: [
             Positioned(

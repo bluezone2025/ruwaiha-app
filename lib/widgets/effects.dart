@@ -4,6 +4,7 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../app_config.dart';
 import 'common.dart';
 
 /// Little touches: the chime, the haptic tap, the product flying to the bag and the bag bouncing.
@@ -22,6 +23,7 @@ class CartFx {
   static void unregister(GlobalKey k) => _targets.remove(k);
 
   static Future<void> ding() async {
+    if (!BzApp.instance.feature('sound')) return;
     try {
       final p = _player ??= AudioPlayer();
       await p.stop();

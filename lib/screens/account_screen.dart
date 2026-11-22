@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../api/api_client.dart';
 import '../api/models.dart';
+import '../app_config.dart';
 import '../config.dart';
 import '../fonts.dart';
 import '../main.dart';
@@ -285,7 +286,7 @@ class ContactScreen extends StatelessWidget {
             padding: const EdgeInsets.all(22),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(24),
-              gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF24040B), Color(0xFF3B0813), Color(0xFF6B1024)]),
+              gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [TokColor.garnet, TokColor('hero', 0xFF3B0813), TokColor('primary', 0xFF6B1024)]),
             ),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Icon(Icons.support_agent_rounded, color: Color(0xFFF7F3EE), size: 34),

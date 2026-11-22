@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../api/api_client.dart';
 import '../api/models.dart';
+import '../app_config.dart';
 import '../config.dart';
 import '../fonts.dart';
 import '../main.dart';
@@ -57,7 +58,7 @@ class _CartScreenState extends State<CartScreen> {
     reminded = true;
     final s = context.read<AppState>();
     final cart = context.read<CartState>();
-    final picks = suggestions(cart);
+    final picks = BzApp.instance.feature('suggestions') ? suggestions(cart) : Future.value(const <Product>[]);
     final go = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
@@ -155,7 +156,7 @@ class _CartScreenState extends State<CartScreen> {
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     final cart = context.watch<CartState>();
-    final ask = !reminded && !leaving && cart.items.isNotEmpty;
+    final ask = !reminded && !leaving && cart.items.isNotEmpty && BzApp.instance.feature('cart_reminder');
     return PopScope(
       canPop: !ask,
       onPopInvokedWithResult: (didPop, _) {

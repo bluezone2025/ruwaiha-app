@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../api/api_client.dart';
 import '../api/models.dart';
+import '../app_config.dart';
 import '../config.dart';
 import '../fonts.dart';
 import '../state/app_state.dart';
@@ -71,7 +72,7 @@ class _ProductScreenState extends State<ProductScreen> {
       } else {
         CartFx.celebrate(context, prod.image, from: from == null ? null : Rect.fromCenter(center: from.center, width: 120, height: 120));
         await Future.delayed(const Duration(milliseconds: 650));
-        if (mounted) showAddedSheet(context, prod, related);
+        if (mounted) showAddedSheet(context, prod, BzApp.instance.feature('suggestions') ? related : const []);
       }
     } on ApiException catch (e) {
       if (mounted) toast(context, e.message, error: true);
