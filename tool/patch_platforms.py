@@ -6,7 +6,10 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-NAME = 'رويحه'  # app name shown under the icon
+# App name under the icon and the app id (bundle id / package name). Defaults are Ruwaiha's; for a test or
+# another client run setup like:  APP_NAME="BZ Store" APP_BUNDLE_ID=com.bluezone.storetest bash tool/setup.sh
+NAME = os.environ.get('APP_NAME', '').strip() or 'رويحه'
+BUNDLE = os.environ.get('APP_BUNDLE_ID', '').strip()
 
 
 def read(p):
@@ -117,7 +120,32 @@ def ios_plist():
     print('ios Info.plist: ok')
 
 
+def app_id():
+    """Puts APP_BUNDLE_ID (when given) into the iOS project and as the Android applicationId."""
+    if not BUNDLE:
+        print('app id: default (com.ruwaihakw.ruwaiha)')
+        return
+    if not re.match(r'^[A-Za-z][A-Za-z0-9]*(\.[A-Za-z][A-Za-z0-9_]*)+$', BUNDLE):
+        print('APP_BUNDLE_ID is not valid (example: com.bluezone.storetest)', file=sys.stderr)
+        sys.exit(1)
+    pbx = os.path.join(ROOT, 'ios/Runner.xcodeproj/project.pbxproj')
+    if os.path.exists(pbx):
+        s = read(pbx)
+        s = re.sub(r'PRODUCT_BUNDLE_IDENTIFIER = [^;]+;',
+                   lambda m: 'PRODUCT_BUNDLE_IDENTIFIER = %s;' % (BUNDLE + '.RunnerTests' if 'RunnerTests' in m.group(0) else BUNDLE), s)
+        write(pbx, s)
+    for g in ['android/app/build.gradle.kts', 'android/app/build.gradle']:
+        gp = os.path.join(ROOT, g)
+        if os.path.exists(gp):
+            s = read(gp)
+            s = re.sub(r'applicationId\s*=\s*"[^"]*"', 'applicationId = "%s"' % BUNDLE, s)
+            s = re.sub(r'applicationId\s+"[^"]*"', 'applicationId "%s"' % BUNDLE, s)
+            write(gp, s)
+    print('app id: ' + BUNDLE)
+
+
 if __name__ == '__main__':
     android_manifest()
     android_gradle()
     ios_plist()
+    app_id()
