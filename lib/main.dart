@@ -42,10 +42,9 @@ class RuwaihaApp extends StatelessWidget {
       scaffoldBackgroundColor: RColors.bg,
       fontFamily: font,
       fontFamilyFallback: AppFonts.fallback(s.ar),
-      // Smooth sliding pages on both platforms (with swipe-back on iPhone).
-      pageTransitionsTheme: PageTransitionsTheme(builders: {
-        TargetPlatform.android: CupertinoPageTransitionsBuilder(),
-        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+      // Android: our own soft slide + fade between pages. iPhone keeps its native slide with swipe-back.
+      pageTransitionsTheme: const PageTransitionsTheme(builders: {
+        TargetPlatform.android: SlideFadeTransitions(),
       }),
     );
     return MaterialApp(
@@ -69,6 +68,23 @@ class RuwaihaApp extends StatelessWidget {
         ),
       ),
       home: s.ready ? const Shell() : const Splash(),
+    );
+  }
+}
+
+/// Page change: the new page slides in a little from the reading side while fading in.
+class SlideFadeTransitions extends PageTransitionsBuilder {
+  const SlideFadeTransitions();
+  @override
+  Widget buildTransitions<T>(PageRoute<T> route, BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) {
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+    return FadeTransition(
+      opacity: curved,
+      child: SlideTransition(
+        position: Tween<Offset>(begin: Offset(rtl ? -0.08 : 0.08, 0), end: Offset.zero).animate(curved),
+        child: child,
+      ),
     );
   }
 }
