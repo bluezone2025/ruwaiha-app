@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -215,6 +216,20 @@ class BzApp extends ChangeNotifier {
         notifyListeners();
       }
     } catch (_) {}
+  }
+
+  /// True while the start screen is held on (at app start, or replayed from the studio).
+  bool splashing = false;
+  Timer? _splashTimer;
+
+  void showSplash(Duration d) {
+    splashing = true;
+    notifyListeners();
+    _splashTimer?.cancel();
+    _splashTimer = Timer(d, () {
+      splashing = false;
+      notifyListeners();
+    });
   }
 
   /// The studio's simulator: a draft design sent from the page around it (not saved on the device).

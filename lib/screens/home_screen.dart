@@ -15,6 +15,7 @@ import '../state/app_state.dart';
 import '../widgets/category_styles.dart';
 import '../widgets/common.dart';
 import '../widgets/effects.dart';
+import '../widgets/footer.dart';
 import '../widgets/product_styles.dart';
 import 'cart_screen.dart';
 import 'category_products_screen.dart';
@@ -153,6 +154,7 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
         );
     final blocks = <Widget>[];
+    Widget? footer;
     for (final b in bz.home) {
       if (b['on'] == false) continue;
       switch ('${b['type']}') {
@@ -239,6 +241,9 @@ class _HomeScreenState extends State<HomeScreen> {
         case 'featured_ad':
           if (ads.isNotEmpty) blocks.add(pad([Reveal(child: _FeaturedAd(ads.first))]));
           break;
+        case 'footer':
+          footer = const HomeFooter();
+          break;
         case 'all_products':
           blocks.add(pad([
             Center(
@@ -261,6 +266,7 @@ class _HomeScreenState extends State<HomeScreen> {
       blocks.insert(0, SizedBox(height: MediaQuery.of(context).padding.top + 16));
     }
     if (gifts.isNotEmpty) blocks.add(pad([_GiftBanner(gifts.first)]));
+    if (footer != null) blocks.add(footer);
 
     return Scaffold(
       backgroundColor: RD.softCream,
