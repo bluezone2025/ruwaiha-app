@@ -218,6 +218,14 @@ class BzApp extends ChangeNotifier {
     } catch (_) {}
   }
 
+  /// The studio asks the simulator to open a screen: 'home', 'products' or 'categories'.
+  final ValueNotifier<String> openScreen = ValueNotifier<String>('');
+
+  void open(String screen) {
+    openScreen.value = '';
+    openScreen.value = screen;
+  }
+
   /// True while the start screen is held on (at app start, or replayed from the studio).
   bool splashing = false;
   Timer? _splashTimer;

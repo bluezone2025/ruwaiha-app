@@ -12,6 +12,7 @@ import 'screens/account_screen.dart';
 import 'screens/cart_screen.dart';
 import 'screens/categories_screen.dart';
 import 'screens/home_screen.dart';
+import 'screens/products_screen.dart';
 import 'screens/wishlist_screen.dart';
 import 'state/app_state.dart';
 import 'widgets/common.dart';
@@ -214,10 +215,36 @@ class _ShellState extends State<Shell> {
   @override
   void initState() {
     super.initState();
+    BzApp.instance.openScreen.addListener(_onOpen);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<CartState>().refresh();
       if (context.read<AppState>().signedIn) context.read<WishlistState>().refresh();
     });
+  }
+
+  @override
+  void dispose() {
+    BzApp.instance.openScreen.removeListener(_onOpen);
+    super.dispose();
+  }
+
+  /// A screen opened from the studio (simulator only).
+  void _onOpen() {
+    final v = BzApp.instance.openScreen.value;
+    if (v.isEmpty || !mounted) return;
+    final nav = Navigator.of(context);
+    nav.popUntil((r) => r.isFirst);
+    switch (v) {
+      case 'products':
+        setTab(0);
+        nav.push(MaterialPageRoute(builder: (_) => const ProductsScreen()));
+        break;
+      case 'categories':
+        setTab(BzApp.instance.nav('collection') ? 1 : 0);
+        break;
+      default:
+        setTab(0);
+    }
   }
 
   @override

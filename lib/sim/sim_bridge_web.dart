@@ -16,6 +16,10 @@ void startSimulatorBridge() {
     'message',
     ((web.MessageEvent e) {
       final data = _plain(e.data.dartify());
+      if (data is Map && data['type'] == 'bz-sim-open') {
+        BzApp.instance.open('${data['screen'] ?? ''}');
+        return;
+      }
       if (data is Map && data['type'] == 'bz-sim-splash') {
         BzApp.instance.showSplash(const Duration(milliseconds: 2600));
         return;
