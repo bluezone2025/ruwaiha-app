@@ -1,0 +1,146 @@
+# A client's iPhone app (IPA for App Store Connect / TestFlight), from the platform's App Studio.
+# Runs on a GitHub Mac (Xcode). Signing is automatic with the client's App Store Connect API key,
+# which reaches the build only through the platform's one-time package link (assets_url).
+name: Build client app (iOS)
+run-name: ${{ inputs.build_ref || format('manual {0}', inputs.app_key) }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      app_key:
+        description: 'App key from App Studio'
+        required: true
+      bundle_id:
+        description: 'Bundle ID (example: com.bluezone.test15)'
+        required: true
+      app_name:
+        description: 'Name under the icon'
+        required: true
+      icon_url:
+        description: 'Icon PNG link, 1024x1024 (optional)'
+        required: false
+        default: ''
+      build_ref:
+        description: 'Set by the platform (leave empty)'
+        required: false
+        default: ''
+      version:
+        description: 'Version name (example: 1.0.0)'
+        required: false
+        default: ''
+      build_number:
+        description: 'Build number (goes up with every build)'
+        required: false
+        default: ''
+      assets_url:
+        description: 'Set by the platform (leave empty)'
+        required: false
+        default: ''
+
+jobs:
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 75
+    env:
+      APP_KEY: ${{ inputs.app_key }}
+      APP_BUNDLE_ID: ${{ inputs.bundle_id }}
+      APP_NAME: ${{ inputs.app_name }}
+      ICON_URL: ${{ inputs.icon_url }}
+      VERSION: ${{ inputs.version }}
+      BUILD_NUMBER: ${{ inputs.build_number }}
+      ASSETS_URL: ${{ inputs.assets_url }}
+    steps:
+      - name: Check the fields
+        run: |
+          [[ "$APP_KEY" =~ ^[a-z0-9][a-z0-9-]{2,39}$ ]] || { echo "app_key is not valid"; exit 1; }
+          [[ "$APP_BUNDLE_ID" =~ ^[A-Za-z][A-Za-z0-9-]*(\.[A-Za-z][A-Za-z0-9-]*)+$ ]] || { echo "bundle_id is not valid"; exit 1; }
+          [ -n "$APP_NAME" ] || { echo "app_name is empty"; exit 1; }
+          [ -z "$VERSION" ] || [[ "$VERSION" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){1,2}$ ]] || { echo "version is not valid"; exit 1; }
+          [ -z "$BUILD_NUMBER" ] || [[ "$BUILD_NUMBER" =~ ^[0-9]{1,9}$ ]] || { echo "build_number is not valid"; exit 1; }
+          code=$(curl -s -o /tmp/cfg.json -w '%{http_code}' "https://bluezoneos.com/api/bz/app/$APP_KEY")
+          [ "$code" = "200" ] || { echo "App '$APP_KEY' is not published in App Studio yet (HTTP $code)"; exit 1; }
+      - name: Apple key and Firebase from the platform
+        id: prep
+        run: |
+          B="$RUNNER_TEMP/bz"; mkdir -p "$B"
+          if [ -n "$ASSETS_URL" ]; then
+            [[ "$ASSETS_URL" =~ ^https://bluezoneos\.com/ ]] || { echo "assets_url must be on bluezoneos.com"; exit 1; }
+            curl -fsS "$ASSETS_URL" -o "$RUNNER_TEMP/bz.zip" || { echo "Could not get the app package from the platform (the link works once, for 45 minutes)"; exit 1; }
+            unzip -q -o "$RUNNER_TEMP/bz.zip" -d "$B"; rm -f "$RUNNER_TEMP/bz.zip"
+          fi
+          if [ ! -f "$B/ios/ios.env" ] || [ ! -f "$B/ios/asc.p8" ]; then
+            echo "::error::The Apple account settings (Team ID and App Store Connect API key) are not set for this app on the platform."
+            exit 1
+          fi
+          while IFS='=' read -r k v; do
+            case "$k" in TEAM_ID|ASC_KEY_ID|ASC_ISSUER_ID|DEPLOY_TARGET|TESTFLIGHT) echo "$k=$v" >> "$GITHUB_ENV";; esac
+          done < "$B/ios/ios.env"
+          PUSH=0
+          [ -f "$B/firebase.env" ] && grep -q '^BZ_FB_PUSH=true' "$B/firebase.env" && PUSH=1
+          echo "BZ_IOS_PUSH=$PUSH" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Client icon
+        run: |
+          mkdir -p assets/icon
+          if [ -n "$ICON_URL" ]; then
+            [[ "$ICON_URL" =~ ^https:// ]] || { echo "icon_url must start with https://"; exit 1; }
+            curl -fsSL "$ICON_URL" -o assets/icon/app_icon.png
+            cp assets/icon/app_icon.png assets/icon/app_icon_fg.png
+          fi
+      - name: Prepare the project
+        run: IOS_DEPLOYMENT_TARGET="${DEPLOY_TARGET:-15.0}" bash tool/setup.sh
+      - name: Build the app (Flutter)
+        run: |
+          DEFS=(--dart-define=BZ_APP_KEY="$APP_KEY" --dart-define=BZ_PLATFORM=https://bluezoneos.com)
+          if [ -f "$RUNNER_TEMP/bz/firebase.env" ]; then
+            DEFS+=(--dart-define=BZ_FB=true)
+            while IFS='=' read -r k v; do
+              [[ "$k" =~ ^BZ_FB_[A-Z_]+$ ]] && DEFS+=(--dart-define="$k=$v")
+            done < "$RUNNER_TEMP/bz/firebase.env"
+          fi
+          VER=()
+          [ -n "$VERSION" ] && VER+=(--build-name="$VERSION")
+          [ -n "$BUILD_NUMBER" ] && VER+=(--build-number="$BUILD_NUMBER")
+          flutter build ios --release --no-codesign "${VER[@]}" "${DEFS[@]}"
+      - name: Sign and export the IPA (automatic signing with the App Store Connect key)
+        run: |
+          P8="$RUNNER_TEMP/bz/ios/asc.p8"
+          AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$P8" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+          xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release -sdk iphoneos \
+            -archivePath "$RUNNER_TEMP/Runner.xcarchive" archive \
+            DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic "${AUTH[@]}" | tail -n 40
+          [ -d "$RUNNER_TEMP/Runner.xcarchive" ] || { echo "::error::Archive failed (see above)"; exit 1; }
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>teamID</key><string>$TEAM_ID</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>destination</key><string>export</string>
+            <key>uploadSymbols</key><true/>
+          </dict></plist>
+          EOF
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Runner.xcarchive" -exportPath "$RUNNER_TEMP/ipa" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" "${AUTH[@]}" | tail -n 40
+          mkdir -p out
+          f=$(ls "$RUNNER_TEMP"/ipa/*.ipa 2>/dev/null | head -1)
+          [ -n "$f" ] || { echo "::error::Export failed (see above)"; exit 1; }
+          mv "$f" "out/$APP_KEY.ipa"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-${{ inputs.app_key }}
+          path: out/*
+      - name: Upload to TestFlight
+        if: env.TESTFLIGHT == '1'
+        run: |
+          mkdir -p ~/.appstoreconnect/private_keys
+          cp "$RUNNER_TEMP/bz/ios/asc.p8" ~/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8
+          xcrun altool --upload-app -f "out/$APP_KEY.ipa" -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+      - name: Remove the key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/bz" ~/.appstoreconnect

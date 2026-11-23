@@ -17,3 +17,37 @@ jobs:
       - run: bash tool/setup.sh
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings lib
       - run: flutter build web --release --base-href /app-sim/ --dart-define=BZ_PLATFORM=https://bluezoneos.com
+
+  # Android release build as the platform does it: the app's own PKCS12 key + Firebase (dummy project)
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: APP_NAME="تست" APP_BUNDLE_ID=com.bluezone.test15 bash tool/setup.sh
+      - name: Key and Firebase like the platform package
+        run: |
+          php -r '$k=openssl_pkey_new(["private_key_bits"=>2048,"private_key_type"=>OPENSSL_KEYTYPE_RSA]);$c=openssl_csr_sign(openssl_csr_new(["commonName"=>"t","organizationName"=>"BlueZone","countryName"=>"KW"],$k,["digest_alg"=>"sha256"]),null,$k,10000,["digest_alg"=>"sha256"],12345);openssl_pkcs12_export($c,$p,$k,"pw123456789",["friendly_name"=>"upload"]);file_put_contents("android/app/release.p12",$p);'
+          printf 'storeFile=%s\nstorePassword=pw123456789\nkeyPassword=pw123456789\nkeyAlias=upload\n' "$PWD/android/app/release.p12" > android/key.properties
+          cat > android/app/google-services.json <<'JSON'
+          {"project_info":{"project_number":"123456789012","project_id":"bz-test-0000","storage_bucket":"bz-test-0000.appspot.com"},
+           "client":[{"client_info":{"mobilesdk_app_id":"1:123456789012:android:0123456789abcdef","android_client_info":{"package_name":"com.bluezone.test15"}},
+             "oauth_client":[],"api_key":[{"current_key":"AIzaSyA0000000000000000000000000000000"}],"services":{"appinvite_service":{"other_platform_oauth_client":[]}}}],
+           "configuration_version":"1"}
+          JSON
+          python3 tool/patch_platforms.py
+      - run: flutter build apk --release --build-name=1.2.3 --build-number=7 --dart-define=BZ_APP_KEY=test15bluezoneoscom --dart-define=BZ_FB=true --dart-define=BZ_FB_PUSH=true --dart-define=BZ_FB_ANALYTICS=true --dart-define=BZ_FB_CRASH=true
+      - run: flutter build appbundle --release --build-name=1.2.3 --build-number=7 --dart-define=BZ_APP_KEY=test15bluezoneoscom --dart-define=BZ_FB=true
+      - name: Signed with the app key?
+        run: |
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          $BT/apksigner verify --print-certs build/app/outputs/flutter-apk/app-release.apk | head -5
+          keytool -printcert -jarfile build/app/outputs/bundle/release/app-release.aab | head -8
+          $BT/aapt2 dump badging build/app/outputs/flutter-apk/app-release.apk | head -2

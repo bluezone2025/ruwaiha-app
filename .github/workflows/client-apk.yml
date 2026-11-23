@@ -1,6 +1,8 @@
-# A client's Android app (test APK) that reads its design from the platform's App Studio.
-# Started by the "بناء APK" button in App Studio (bluezoneos.com), or by hand: Actions > Run workflow.
-name: Build client app (APK)
+# A client's Android app (APK or AAB) that reads its design from the platform's App Studio.
+# Started by the build buttons in App Studio (bluezoneos.com), or by hand: Actions > Run workflow.
+# The platform hands a one-time link (assets_url) to a small package with the app's signing key and
+# Firebase settings; nothing secret is passed as an input or written to the log.
+name: Build client app (Android)
 run-name: ${{ inputs.build_ref || format('manual {0}', inputs.app_key) }}
 
 on:
@@ -23,24 +25,60 @@ on:
         description: 'Set by the platform (leave empty)'
         required: false
         default: ''
+      kind:
+        description: 'apk (to install directly) or aab (for Google Play)'
+        required: false
+        default: 'apk'
+      version:
+        description: 'Version name (example: 1.0.0)'
+        required: false
+        default: ''
+      build_number:
+        description: 'Build number (goes up with every build)'
+        required: false
+        default: ''
+      assets_url:
+        description: 'Set by the platform (leave empty)'
+        required: false
+        default: ''
 
 jobs:
-  apk:
+  android:
     runs-on: ubuntu-latest
     env:
       APP_KEY: ${{ inputs.app_key }}
       APP_BUNDLE_ID: ${{ inputs.bundle_id }}
       APP_NAME: ${{ inputs.app_name }}
       ICON_URL: ${{ inputs.icon_url }}
+      KIND: ${{ inputs.kind }}
+      VERSION: ${{ inputs.version }}
+      BUILD_NUMBER: ${{ inputs.build_number }}
+      ASSETS_URL: ${{ inputs.assets_url }}
     steps:
       - name: Check the fields
         run: |
           [[ "$APP_KEY" =~ ^[a-z0-9][a-z0-9-]{2,39}$ ]] || { echo "app_key is not valid"; exit 1; }
           [[ "$APP_BUNDLE_ID" =~ ^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$ ]] || { echo "bundle_id is not valid (example: com.bluezone.test15)"; exit 1; }
           [ -n "$APP_NAME" ] || { echo "app_name is empty"; exit 1; }
+          [[ "$KIND" =~ ^(apk|aab)$ ]] || { echo "kind must be apk or aab"; exit 1; }
+          [ -z "$VERSION" ] || [[ "$VERSION" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){1,2}$ ]] || { echo "version is not valid (example: 1.0.0)"; exit 1; }
+          [ -z "$BUILD_NUMBER" ] || [[ "$BUILD_NUMBER" =~ ^[0-9]{1,9}$ ]] || { echo "build_number is not valid"; exit 1; }
           code=$(curl -s -o /tmp/cfg.json -w '%{http_code}' "https://bluezoneos.com/api/bz/app/$APP_KEY")
           [ "$code" = "200" ] || { echo "App '$APP_KEY' is not published in App Studio yet (HTTP $code)"; exit 1; }
           echo "Published design found for $APP_KEY"
+      - name: Signing key and Firebase from the platform
+        run: |
+          mkdir -p "$RUNNER_TEMP/bz"
+          if [ -n "$ASSETS_URL" ]; then
+            [[ "$ASSETS_URL" =~ ^https://bluezoneos\.com/ ]] || { echo "assets_url must be on bluezoneos.com"; exit 1; }
+            curl -fsS "$ASSETS_URL" -o "$RUNNER_TEMP/bz.zip" || { echo "Could not get the app package from the platform (the link works once, for 45 minutes)"; exit 1; }
+            unzip -q -o "$RUNNER_TEMP/bz.zip" -d "$RUNNER_TEMP/bz"
+            rm -f "$RUNNER_TEMP/bz.zip"
+            if [ -f "$RUNNER_TEMP/bz/android/signing.properties" ]; then
+              while IFS='=' read -r k v; do [ -n "$v" ] && echo "::add-mask::$v"; done < "$RUNNER_TEMP/bz/android/signing.properties"
+            fi
+          fi
+          ls "$RUNNER_TEMP/bz" "$RUNNER_TEMP/bz/android" 2>/dev/null || true
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
@@ -59,9 +97,48 @@ jobs:
             cp assets/icon/app_icon.png assets/icon/app_icon_fg.png
           fi
       - run: bash tool/setup.sh
-      - run: flutter build apk --release --dart-define=BZ_APP_KEY="$APP_KEY" --dart-define=BZ_PLATFORM=https://bluezoneos.com
-      - run: mv build/app/outputs/flutter-apk/app-release.apk "build/app/outputs/flutter-apk/$APP_KEY.apk"
+      - name: Put the signing key and Firebase in the project
+        id: prep
+        run: |
+          B="$RUNNER_TEMP/bz/android"
+          if [ -f "$B/keystore.p12" ] && [ -f "$B/signing.properties" ]; then
+            cp "$B/keystore.p12" android/app/release.p12
+            { echo "storeFile=$PWD/android/app/release.p12"; cat "$B/signing.properties"; } > android/key.properties
+            echo "Release key: the app's own key"
+          else
+            echo "Release key: none (test signing)"
+          fi
+          if [ -f "$B/google-services.json" ]; then
+            cp "$B/google-services.json" android/app/google-services.json
+            python3 tool/patch_platforms.py
+          fi
+          [ -f "$B/play.json" ] && echo "play=1" >> "$GITHUB_OUTPUT" || true
+      - name: Build
+        run: |
+          DEFS=(--dart-define=BZ_APP_KEY="$APP_KEY" --dart-define=BZ_PLATFORM=https://bluezoneos.com)
+          if [ -f "$RUNNER_TEMP/bz/firebase.env" ] && [ -f android/app/google-services.json ]; then
+            DEFS+=(--dart-define=BZ_FB=true)
+            while IFS='=' read -r k v; do
+              [[ "$k" =~ ^BZ_FB_(PUSH|ANALYTICS|CRASH)$ ]] && DEFS+=(--dart-define="$k=$v")
+            done < "$RUNNER_TEMP/bz/firebase.env"
+          fi
+          VER=()
+          [ -n "$VERSION" ] && VER+=(--build-name="$VERSION")
+          [ -n "$BUILD_NUMBER" ] && VER+=(--build-number="$BUILD_NUMBER")
+          if [ "$KIND" = "aab" ]; then
+            flutter build appbundle --release "${VER[@]}" "${DEFS[@]}"
+            mkdir -p out && mv build/app/outputs/bundle/release/app-release.aab "out/$APP_KEY.aab"
+          else
+            flutter build apk --release "${VER[@]}" "${DEFS[@]}"
+            mkdir -p out && mv build/app/outputs/flutter-apk/app-release.apk "out/$APP_KEY.apk"
+          fi
+          rm -f android/key.properties android/app/release.p12
       - uses: actions/upload-artifact@v4
         with:
           name: app-${{ inputs.app_key }}
-          path: build/app/outputs/flutter-apk/*.apk
+          path: out/*
+      - name: Upload to Google Play (internal testing)
+        if: inputs.kind == 'aab' && steps.prep.outputs.play == '1'
+        run: |
+          pip install --quiet google-auth requests
+          python3 tool/play_upload.py "$RUNNER_TEMP/bz/android/play.json" "$APP_BUNDLE_ID" "out/$APP_KEY.aab" "$(cat "$RUNNER_TEMP/bz/android/play.track" 2>/dev/null || echo internal)"

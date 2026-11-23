@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -11,6 +13,7 @@ import 'sim/sim_bridge.dart';
 import 'screens/account_screen.dart';
 import 'screens/cart_screen.dart';
 import 'screens/categories_screen.dart';
+import 'push.dart';
 import 'screens/home_screen.dart';
 import 'screens/products_screen.dart';
 import 'screens/wishlist_screen.dart';
@@ -38,6 +41,7 @@ Future<void> main() async {
     ],
     child: const RuwaihaApp(),
   ));
+  unawaited(BzFirebase.init());
 }
 
 class RuwaihaApp extends StatelessWidget {
@@ -70,6 +74,7 @@ class RuwaihaApp extends StatelessWidget {
             }),
     );
     return MaterialApp(
+      navigatorKey: bzNavigator,
       title: AppConfig.appName,
       debugShowCheckedModeBanner: false,
       locale: Locale(s.lang),
