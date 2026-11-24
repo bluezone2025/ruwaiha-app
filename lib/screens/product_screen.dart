@@ -3,11 +3,13 @@ import 'package:provider/provider.dart';
 
 import '../api/api_client.dart';
 import '../api/models.dart';
+import '../app_config.dart';
 import '../config.dart';
 import '../fonts.dart';
 import '../state/app_state.dart';
 import '../widgets/common.dart';
 import '../widgets/effects.dart';
+import '../widgets/product_styles.dart';
 import 'cart_screen.dart';
 
 class ProductScreen extends StatefulWidget {
@@ -71,7 +73,7 @@ class _ProductScreenState extends State<ProductScreen> {
       } else {
         CartFx.celebrate(context, prod.image, from: from == null ? null : Rect.fromCenter(center: from.center, width: 120, height: 120));
         await Future.delayed(const Duration(milliseconds: 650));
-        if (mounted) showAddedSheet(context, prod, related);
+        if (mounted) showAddedSheet(context, prod, BzApp.instance.feature('suggestions') ? related : const []);
       }
     } on ApiException catch (e) {
       if (mounted) toast(context, e.message, error: true);
@@ -381,14 +383,15 @@ class ProductStrip extends StatelessWidget {
   const ProductStrip(this.items, {super.key, this.width = 158});
   @override
   Widget build(BuildContext context) {
+    final look = ProductLook.card == 'horizontal' ? 'classic' : ProductLook.card;
     return SizedBox(
-      height: width * 1.62,
+      height: ProductLook.extent(width, look),
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
         itemCount: items.length,
         separatorBuilder: (_, __) => const SizedBox(width: 12),
-        itemBuilder: (_, i) => SizedBox(width: width, child: Reveal(index: i, child: ProductCard(items[i]))),
+        itemBuilder: (_, i) => SizedBox(width: width, child: Reveal(index: i, child: ProductCard(items[i], look: look))),
       ),
     );
   }

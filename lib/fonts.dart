@@ -48,9 +48,58 @@ class AppFonts {
     } catch (_) {}
   }
 
-  static String get english => jostReady ? jost : (GoogleFonts.jost().fontFamily ?? 'Jost');
+  /// Fonts chosen in the platform's App Studio ('' = built-in choice: Shamel when its files are in the
+  /// build, otherwise Alexandria; English Jost).
+  static String arabicChoice = '';
+  static String englishChoice = '';
+
+  static const Map<String, String> _googleNames = {
+    'alexandria': 'Alexandria',
+    'ibm_plex_arabic': 'IBM Plex Sans Arabic',
+    'readex_pro': 'Readex Pro',
+    'cairo': 'Cairo',
+    'tajawal': 'Tajawal',
+    'almarai': 'Almarai',
+    'jost': 'Jost',
+    'montserrat': 'Montserrat',
+    'poppins': 'Poppins',
+    'inter': 'Inter',
+    'lato': 'Lato',
+    'playfair': 'Playfair Display',
+  };
+
+  static String? _google(String key) {
+    final name = _googleNames[key];
+    if (name == null) return null;
+    try {
+      return GoogleFonts.getFont(name).fontFamily;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static String get english {
+    if (englishChoice.isNotEmpty && englishChoice != 'jost') {
+      final g = _google(englishChoice);
+      if (g != null) return g;
+    }
+    return jostReady ? jost : (GoogleFonts.jost().fontFamily ?? 'Jost');
+  }
+
   static String get arabicFallback => alexandriaReady ? alexandria : (GoogleFonts.alexandria().fontFamily ?? 'Alexandria');
-  static String get arabic => shamelReady ? shamel : arabicFallback;
+
+  static String get arabic {
+    switch (arabicChoice) {
+      case '':
+        return shamelReady ? shamel : arabicFallback;
+      case 'shamel':
+        return shamelReady ? shamel : arabicFallback;
+      case 'alexandria':
+        return arabicFallback;
+      default:
+        return _google(arabicChoice) ?? arabicFallback;
+    }
+  }
 
   /// Main family for the current language, then the fallbacks for letters it does not have.
   static String family(bool ar) => ar ? arabic : english;

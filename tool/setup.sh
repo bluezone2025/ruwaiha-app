@@ -5,9 +5,9 @@ cd "$(dirname "$0")/.."
 
 command -v flutter >/dev/null || { echo "Flutter is not installed: https://docs.flutter.dev/get-started/install"; exit 1; }
 
-# 1) android/ and ios/ folders (lib/ and pubspec.yaml are kept as they are)
-if [ ! -d android ] || [ ! -d ios ]; then
-  flutter create --org com.ruwaihakw --project-name ruwaiha --platforms ios,android .
+# 1) android/, ios/ and web/ folders (lib/ and pubspec.yaml are kept as they are). web/ = the App Studio simulator
+if [ ! -d android ] || [ ! -d ios ] || [ ! -d web ]; then
+  flutter create --org com.ruwaihakw --project-name ruwaiha --platforms ios,android,web .
 fi
 rm -f test/widget_test.dart
 

@@ -1,0 +1,23 @@
+# Web build of the app = the phone simulator inside the platform's App Studio.
+# Download the "app-sim" artifact and put its files in bluezoneos.com/public/app-sim/
+name: Build App Studio simulator (web)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: bash tool/setup.sh
+      - run: flutter build web --release --base-href /app-sim/ --dart-define=BZ_PLATFORM=https://bluezoneos.com
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-sim
+          path: build/web

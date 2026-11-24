@@ -144,8 +144,69 @@ def app_id():
     print('app id: ' + BUNDLE)
 
 
+def android_firebase():
+    """With android/app/google-services.json (client apps with Firebase): the Google services and
+    Crashlytics Gradle plugins. Without the file nothing changes."""
+    if not os.path.exists(os.path.join(ROOT, 'android/app/google-services.json')):
+        print('android firebase: not used')
+        return
+    st = os.path.join(ROOT, 'android/settings.gradle.kts')
+    app = os.path.join(ROOT, 'android/app/build.gradle.kts')
+    if not (os.path.exists(st) and os.path.exists(app)):
+        print('android firebase: kts gradle files not found', file=sys.stderr)
+        sys.exit(1)
+    s = read(st)
+    if 'com.google.gms.google-services' not in s:
+        s = re.sub(r'(plugins\s*\{)', '\\1\n    id("com.google.gms.google-services") version "4.4.2" apply false\n'
+                   '    id("com.google.firebase.crashlytics") version "3.0.2" apply false', s, count=1)
+        write(st, s)
+    s = read(app)
+    if 'com.google.gms.google-services' not in s:
+        s = re.sub(r'(plugins\s*\{)', '\\1\n    id("com.google.gms.google-services")\n    id("com.google.firebase.crashlytics")', s, count=1)
+        # Dart stack traces need no mapping file; do not upload one at build time
+        s += ('\ntasks.matching { it.name.startsWith("uploadCrashlyticsMappingFile") }.configureEach { enabled = false }\n')
+        write(app, s)
+    print('android firebase: ok')
+
+
+def ios_extra():
+    """iOS deployment target (IOS_DEPLOYMENT_TARGET, default 15.0 as Firebase needs) and, with
+    BZ_IOS_PUSH=1, the push notifications entitlement and background mode."""
+    target = os.environ.get('IOS_DEPLOYMENT_TARGET', '').strip() or '15.0'
+    if not re.match(r'^1[3-9]\.[0-9]$', target):
+        print('IOS_DEPLOYMENT_TARGET is not valid (example: 15.0)', file=sys.stderr)
+        sys.exit(1)
+    pod = os.path.join(ROOT, 'ios/Podfile')
+    if os.path.exists(pod):
+        s = read(pod)
+        s = re.sub(r"^#?\s*platform :ios, '[^']*'", "platform :ios, '%s'" % target, s, count=1, flags=re.M)
+        write(pod, s)
+    pbx = os.path.join(ROOT, 'ios/Runner.xcodeproj/project.pbxproj')
+    if os.path.exists(pbx):
+        s = read(pbx)
+        s = re.sub(r'IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;', 'IPHONEOS_DEPLOYMENT_TARGET = %s;' % target, s)
+        if os.environ.get('BZ_IOS_PUSH') == '1':
+            ent = os.path.join(ROOT, 'ios/Runner/Runner.entitlements')
+            write(ent, '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" '
+                  '"http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0">\n<dict>\n'
+                  '\t<key>aps-environment</key>\n\t<string>production</string>\n</dict>\n</plist>\n')
+            if 'CODE_SIGN_ENTITLEMENTS' not in s:
+                s = s.replace('INFOPLIST_FILE = Runner/Info.plist;',
+                              'CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;\n\t\t\t\tINFOPLIST_FILE = Runner/Info.plist;')
+            pl = os.path.join(ROOT, 'ios/Runner/Info.plist')
+            p = read(pl)
+            if 'remote-notification' not in p:
+                p = p.replace('<dict>', '<dict>\n\t<key>UIBackgroundModes</key>\n\t<array>\n\t\t<string>remote-notification</string>\n\t</array>', 1)
+                write(pl, p)
+            print('ios push: ok')
+        write(pbx, s)
+    print('ios target: ' + target)
+
+
 if __name__ == '__main__':
     android_manifest()
     android_gradle()
     ios_plist()
     app_id()
+    android_firebase()
+    ios_extra()

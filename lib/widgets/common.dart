@@ -1,14 +1,17 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../api/api_client.dart';
 import '../api/models.dart';
+import '../app_config.dart';
 import '../config.dart';
 import '../fonts.dart';
 import '../screens/product_screen.dart';
 import '../state/app_state.dart';
 import 'effects.dart';
+import 'product_styles.dart';
 
 class NetImage extends StatelessWidget {
   final String url;
@@ -20,6 +23,18 @@ class NetImage extends StatelessWidget {
   Widget build(BuildContext context) {
     if (url.isEmpty) {
       return Container(width: width, height: height, color: RColors.sandSoft, child: const Icon(Icons.image_outlined, color: RColors.muted));
+    }
+    if (kIsWeb) {
+      // Web build (studio simulator): store photos come from another domain, so let the browser draw
+      // them itself when the store sends no CORS headers.
+      return Image.network(
+        url,
+        fit: fit,
+        width: width,
+        height: height,
+        webHtmlElementStrategy: WebHtmlElementStrategy.prefer,
+        errorBuilder: (_, __, ___) => Container(color: RColors.sandSoft, child: const Icon(Icons.image_not_supported_outlined, color: RColors.muted)),
+      );
     }
     return CachedNetworkImage(
       imageUrl: url,
@@ -81,25 +96,40 @@ class PriceText extends StatelessWidget {
 
 /// Product card: the photo fills the top of the card edge to edge (no frame behind it),
 /// heart on the photo, name, price and a round bag button.
+/// The shape comes from App Studio ([ProductLook.card]); [look] forces one (e.g. in a sideways strip).
 class ProductCard extends StatelessWidget {
   final Product p;
   final String? badge;
-  const ProductCard(this.p, {super.key, this.badge});
+  final String? look;
+  const ProductCard(this.p, {super.key, this.badge, this.look});
 
   @override
   Widget build(BuildContext context) {
+    switch (look ?? ProductLook.card) {
+      case 'overlay':
+        return OverlayProductCard(p, badge: badge);
+      case 'minimal':
+        return MinimalProductCard(p, badge: badge);
+      case 'horizontal':
+        return HorizontalProductCard(p, badge: badge);
+      case 'luxe':
+        return LuxeProductCard(p, badge: badge);
+    }
+    final bar = ProductLook.add == 'bar';
+    final noAdd = ProductLook.add == 'none';
+    final small = ProductLook.compact;
     final s = context.watch<AppState>();
     final wish = context.watch<WishlistState>();
     final fav = s.signedIn && (wish.has(p.id) || (wish.ids.isEmpty && p.isFavourite));
     final label = p.hasDiscount ? s.t('خصم', 'Sale') : badge;
     return DecoratedBox(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(Tokens.r(18)),
         boxShadow: const [BoxShadow(color: Color(0x0F3B0813), blurRadius: 18, offset: Offset(0, 8))],
       ),
       child: Material(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
+        color: RColors.surface,
+        borderRadius: BorderRadius.circular(Tokens.r(18)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProductScreen(productId: p.id, preview: p))),
@@ -130,32 +160,34 @@ class ProductCard extends StatelessWidget {
               ]),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+              padding: small ? const EdgeInsets.fromLTRB(8, 8, 8, 10) : const EdgeInsets.fromLTRB(12, 10, 12, 12),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 SizedBox(
                   height: 38,
-                  child: Text(p.title(s.ar), maxLines: 2, overflow: TextOverflow.ellipsis, style: TX.cardTitle.copyWith(color: RColors.ink)),
+                  child: Text(p.title(s.ar),
+                      maxLines: 2, overflow: TextOverflow.ellipsis, style: TX.cardTitle.copyWith(color: RColors.ink, fontSize: small ? 11.5 : null)),
                 ),
                 const SizedBox(height: 6),
                 Row(children: [
                   Expanded(
                     child: p.inStock
-                        ? PriceText(p, size: 14)
+                        ? PriceText(p, size: small ? 12 : 14)
                         : Text(p.comingSoon ? s.t('قريبًا', 'Soon') : s.t('نفدت الكمية', 'Sold out'), style: const TextStyle(fontSize: 12.5, color: RColors.muted)),
                   ),
-                  if (p.inStock)
+                  if (p.inStock && !bar && !noAdd)
                     Builder(
                       builder: (btn) => Pressable(
                         onTap: () => quickAdd(btn, p),
                         child: Container(
-                          width: 34,
-                          height: 34,
+                          width: small ? 28 : 34,
+                          height: small ? 28 : 34,
                           decoration: const BoxDecoration(color: RColors.brown, shape: BoxShape.circle),
-                          child: const Icon(Icons.shopping_bag_outlined, size: 17, color: Colors.white),
+                          child: Icon(Icons.shopping_bag_outlined, size: small ? 14 : 17, color: Colors.white),
                         ),
                       ),
                     ),
                 ]),
+                if (bar) ...[const SizedBox(height: 8), AddBar(p)],
               ]),
             ),
           ]),
@@ -187,13 +219,12 @@ class ProductGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final w = MediaQuery.of(context).size.width;
-    final cols = w >= 900 ? 4 : (w >= 600 ? 3 : 2);
     return GridView.builder(
       shrinkWrap: shrink,
       physics: shrink ? const NeverScrollableScrollPhysics() : null,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       itemCount: products.length,
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, mainAxisSpacing: 14, crossAxisSpacing: 12, childAspectRatio: 0.6),
+      gridDelegate: ProductLook.delegate(w),
       itemBuilder: (_, i) => Reveal(index: i % 6, child: ProductCard(products[i])),
     );
   }

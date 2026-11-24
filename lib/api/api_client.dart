@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 
 import '../config.dart';
@@ -38,12 +39,31 @@ class ApiClient {
     return Uri.parse('${AppConfig.apiUrl}$path').replace(queryParameters: q.isEmpty ? null : q);
   }
 
-  Future<dynamic> get(String path, {Map<String, dynamic>? query}) async {
+  /// The web copy only runs inside the App Studio simulator, where every design change rebuilds all
+  /// screens. Same reads within 2 minutes are answered from memory so the store does not answer
+  /// "Too Many Attempts". Failed reads are not kept; any change (post/delete) empties it.
+  static final Map<String, (DateTime, Future<dynamic>)> _simCache = {};
+
+  Future<dynamic> get(String path, {Map<String, dynamic>? query}) {
+    if (!kIsWeb) return _get(path, query);
+    final k = '${AppConfig.apiUrl}$path|$query|$lang|${token ?? ''}';
+    final hit = _simCache[k];
+    if (hit != null && DateTime.now().difference(hit.$1) < const Duration(minutes: 2)) return hit.$2;
+    final f = _get(path, query);
+    _simCache[k] = (DateTime.now(), f);
+    f.then((_) {}, onError: (_) {
+      if (identical(_simCache[k]?.$2, f)) _simCache.remove(k);
+    });
+    return f;
+  }
+
+  Future<dynamic> _get(String path, Map<String, dynamic>? query) async {
     final res = await http.get(_uri(path, query), headers: _headers()).timeout(const Duration(seconds: 30));
     return _handle(res);
   }
 
   Future<dynamic> post(String path, {Map<String, dynamic>? body}) async {
+    _simCache.clear();
     final res = await http
         .post(_uri(path), headers: _headers(json: true), body: jsonEncode(body ?? {}))
         .timeout(const Duration(seconds: 40));
@@ -52,6 +72,7 @@ class ApiClient {
 
   /// [asGuest] sends the request as the device (no account), e.g. to empty the guest bag after signing in.
   Future<dynamic> delete(String path, {bool asGuest = false}) async {
+    _simCache.clear();
     final res = await http.delete(_uri(path), headers: _headers(asGuest: asGuest)).timeout(const Duration(seconds: 30));
     return _handle(res);
   }

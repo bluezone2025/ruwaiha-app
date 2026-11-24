@@ -1,0 +1,18 @@
+# iPhone compile check without signing (branch studio-ios only; Mac minutes cost more).
+name: Studio iOS check
+on:
+  push:
+    branches: ['studio-ios']
+jobs:
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: APP_NAME="تست" APP_BUNDLE_ID=com.bluezone.test15 BZ_IOS_PUSH=1 IOS_DEPLOYMENT_TARGET=15.0 bash tool/setup.sh
+      - run: flutter build ios --release --no-codesign --build-name=1.2.3 --build-number=7 --dart-define=BZ_APP_KEY=test15bluezoneoscom --dart-define=BZ_FB=true --dart-define=BZ_FB_PUSH=true --dart-define=BZ_FB_IOS_API_KEY=x --dart-define=BZ_FB_IOS_APP_ID=1:1:ios:1
+      - run: grep -n "aps-environment" ios/Runner/Runner.entitlements && grep -c "CODE_SIGN_ENTITLEMENTS" ios/Runner.xcodeproj/project.pbxproj && { [ -f ios/Podfile ] && grep -n "platform :ios" ios/Podfile || grep -m1 -n "IPHONEOS_DEPLOYMENT_TARGET" ios/Runner.xcodeproj/project.pbxproj; }

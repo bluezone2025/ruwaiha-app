@@ -27,8 +27,8 @@ class _CategoryProductsScreenState extends State<CategoryProductsScreen> {
     return Scaffold(
       appBar: BrandHeader(showBack: true, title: name),
       body: PagedProducts(
-        fetch: (page, per, sort) async {
-          final r = await ApiClient.instance.get('/category/$id', query: {'page': page, 'per_page': per, 'price_sort': sort});
+        fetch: (page, per, sort, f) async {
+          final r = await ApiClient.instance.get('/category/$id', query: {'page': page, 'per_page': per, 'price_sort': sort, ...f.query()});
           final c = dig(r, ['data', 'category']);
           if (title == null && c is Map && widget.category == null) {
             final t = '${(s.ar ? c['title_ar'] : c['title_en']) ?? c['title_ar'] ?? ''}';

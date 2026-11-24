@@ -20,6 +20,12 @@ dependencies:
   google_fonts: ^6.2.1
   audioplayers: ^6.1.0
   html: ^0.15.4
+  web: ^1.1.0
+  # Firebase: only started in client apps built with Firebase settings (see lib/push.dart)
+  firebase_core: '>=3.6.0 <6.0.0'
+  firebase_messaging: '>=15.1.0 <18.0.0'
+  firebase_analytics: '>=11.3.0 <14.0.0'
+  firebase_crashlytics: '>=4.1.0 <7.0.0'
 
 dev_dependencies:
   flutter_test:
