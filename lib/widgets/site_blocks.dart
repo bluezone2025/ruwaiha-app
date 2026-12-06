@@ -80,6 +80,16 @@ void openSiteLink(BuildContext context, String type, String value, {String title
         return;
       }
       break;
+    case 'attr':
+      final i = v.indexOf('=');
+      if (i > 0 && i < v.length - 1) {
+        nav.push(MaterialPageRoute(
+            builder: (_) => ProductsScreen(title: t, filter: ProductFilter()
+              ..attrKey = v.substring(0, i)
+              ..attrVal = v.substring(i + 1))));
+        return;
+      }
+      break;
     case 'url':
       if (v.startsWith('https://')) {
         launchUrl(Uri.parse(v), mode: LaunchMode.externalApplication);
@@ -243,6 +253,76 @@ class PromoGroup extends StatelessWidget {
       }
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows);
+  }
+}
+
+// ---------------------------------------------------------------- section tiles
+
+/// The store's own section tiles from App Studio (e.g. copied from the website: girls, boys, baby),
+/// shown instead of the store sections when there are any.
+List<Map<String, dynamic>> categoryTiles() {
+  final l = BzApp.instance.group('categories')['tiles'];
+  if (l is! List) return const [];
+  return l.whereType<Map>().map((x) => Map<String, dynamic>.from(x)).where((m) => '${m['image'] ?? ''}'.trim().startsWith('https://')).toList();
+}
+
+/// Picture cards, two in a row; the name in a white pill on top when the tile asks for it
+/// (some tiles already have the name drawn in the picture).
+class CategoryTiles extends StatelessWidget {
+  final List<Map<String, dynamic>> tiles;
+  const CategoryTiles(this.tiles, {super.key});
+  @override
+  Widget build(BuildContext context) {
+    final ar = context.watch<AppState>().ar;
+    return LayoutBuilder(builder: (_, box) {
+      final w = (box.maxWidth - 12) / 2;
+      return Wrap(spacing: 12, runSpacing: 12, children: [
+        for (int i = 0; i < tiles.length; i++)
+          Builder(builder: (context) {
+            final m = tiles[i];
+            final name = _txt(m, 'name', ar);
+            return SizedBox(
+              width: w,
+              height: w * 16 / 15,
+              child: Reveal(
+                index: i,
+                child: Pressable(
+                  onTap: () => openSiteLink(context, '${m['link_type'] ?? 'all'}', '${m['link_value'] ?? ''}', title: name),
+                  child: Container(
+                    clipBehavior: Clip.antiAlias,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(Tokens.r(20)),
+                      border: Border.all(color: _hair),
+                      boxShadow: const [BoxShadow(color: Color(0x12000000), blurRadius: 12, offset: Offset(0, 5))],
+                    ),
+                    child: Stack(fit: StackFit.expand, children: [
+                      NetImage('${m['image']}'.trim()),
+                      if (m['pill'] != false && name.isNotEmpty)
+                        Positioned(
+                          top: 10,
+                          left: 12,
+                          right: 12,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(30),
+                              border: Border.all(color: _hair),
+                              boxShadow: const [BoxShadow(color: Color(0x1A000000), blurRadius: 8, offset: Offset(0, 3))],
+                            ),
+                            child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: RColors.ink)),
+                          ),
+                        ),
+                    ]),
+                  ),
+                ),
+              ),
+            );
+          }),
+      ]);
+    });
   }
 }
 

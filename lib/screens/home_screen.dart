@@ -215,27 +215,32 @@ class _HomeScreenState extends State<HomeScreen> {
           final look = CategoryLook.home;
           final pool = cats.where((c) => !_isOffers(c) && !_isGifts(c)).toList();
           Widget? body;
-          switch (look) {
-            case 'circles':
-              if (pool.isNotEmpty) body = CategoryCircles(pool.take(12).toList());
-              break;
-            case 'squares':
-              if (pool.isNotEmpty) body = CategorySquares(pool.take(8).toList());
-              break;
-            case 'cards':
-              if (pool.isNotEmpty) body = CategoryCards(pool.take(6).toList());
-              break;
-            case 'strip':
-              if (pool.isNotEmpty) body = CategoryStrip(pool.take(10).toList());
-              break;
-            case 'list':
-              if (pool.isNotEmpty) body = CategoryList(pool.take(6).toList());
-              break;
-            case 'pill':
-              if (pool.isNotEmpty) body = CategoryPills(pool.take(6).toList());
-              break;
-            default:
-              if (bento.isNotEmpty) body = _Bento(bento);
+          final tiles = categoryTiles();
+          if (tiles.isNotEmpty) {
+            body = CategoryTiles(tiles);
+          } else {
+            switch (look) {
+              case 'circles':
+                if (pool.isNotEmpty) body = CategoryCircles(pool.take(12).toList());
+                break;
+              case 'squares':
+                if (pool.isNotEmpty) body = CategorySquares(pool.take(8).toList());
+                break;
+              case 'cards':
+                if (pool.isNotEmpty) body = CategoryCards(pool.take(6).toList());
+                break;
+              case 'strip':
+                if (pool.isNotEmpty) body = CategoryStrip(pool.take(10).toList());
+                break;
+              case 'list':
+                if (pool.isNotEmpty) body = CategoryList(pool.take(6).toList());
+                break;
+              case 'pill':
+                if (pool.isNotEmpty) body = CategoryPills(pool.take(6).toList());
+                break;
+              default:
+                if (bento.isNotEmpty) body = _Bento(bento);
+            }
           }
           if (body != null) {
             blocks.add(pad([
