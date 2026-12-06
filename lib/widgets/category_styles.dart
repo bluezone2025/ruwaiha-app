@@ -11,7 +11,7 @@ import 'common.dart';
 import 'effects.dart';
 
 /// Shapes of the store sections (App Studio "شكل الأقسام").
-///   home block: bento | circles | squares | cards | strip | list
+///   home block: bento | circles | squares | cards | strip | list | pill
 ///   sections tab: grid2 | grid3 | list | large
 class CategoryLook {
   static String get home => BzApp.instance.opt('categories', 'style', 'bento');
@@ -138,6 +138,61 @@ class CategorySquares extends StatelessWidget {
                   const SizedBox(height: 6),
                   Text(cats[i].title(ar), maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: AppFonts.style(size: 11.5, color: RColors.ink)),
                 ]),
+              ),
+            ),
+          ),
+      ]);
+    });
+  }
+}
+
+/// Picture cards, two in a row, the name in a white pill on top of the picture (like the website).
+class CategoryPills extends StatelessWidget {
+  final List<Category> cats;
+  const CategoryPills(this.cats, {super.key});
+  @override
+  Widget build(BuildContext context) {
+    final ar = context.watch<AppState>().ar;
+    return LayoutBuilder(builder: (_, box) {
+      final w = (box.maxWidth - 12) / 2;
+      return Wrap(spacing: 12, runSpacing: 12, children: [
+        for (int i = 0; i < cats.length; i++)
+          SizedBox(
+            width: w,
+            height: w * 16 / 15,
+            child: Reveal(
+              index: i,
+              child: Pressable(
+                onTap: () => openCategory(context, cats[i]),
+                child: Container(
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(Tokens.r(20)),
+                    border: Border.all(color: const Color(0xFFECECEC)),
+                    boxShadow: const [BoxShadow(color: Color(0x12000000), blurRadius: 12, offset: Offset(0, 5))],
+                  ),
+                  child: Stack(fit: StackFit.expand, children: [
+                    NetImage(cats[i].image),
+                    Positioned(
+                      top: 10,
+                      left: 12,
+                      right: 12,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(30),
+                          border: Border.all(color: const Color(0xFFECECEC)),
+                          boxShadow: const [BoxShadow(color: Color(0x1A000000), blurRadius: 8, offset: Offset(0, 3))],
+                        ),
+                        child: Text(cats[i].title(ar),
+                            maxLines: 1, overflow: TextOverflow.ellipsis, style: AppFonts.style(size: 15, weight: FontWeight.w800, color: RColors.ink)),
+                      ),
+                    ),
+                  ]),
+                ),
               ),
             ),
           ),
