@@ -418,7 +418,7 @@ class _LightHeroState extends State<LightHero> {
               child: GestureDetector(
                 onLongPress: () => s.setLang(s.ar ? 'en' : 'ar'),
                 child: bz.logo.isNotEmpty
-                    ? ConstrainedBox(constraints: const BoxConstraints(maxWidth: 150), child: SizedBox(height: 40, child: NetImage(bz.logo, fit: BoxFit.contain)))
+                    ? ConstrainedBox(constraints: const BoxConstraints(maxWidth: 170), child: SizedBox(height: 48, child: NetImage(bz.logo, fit: BoxFit.contain)))
                     : Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: RColors.ink)),
               ),
             ),

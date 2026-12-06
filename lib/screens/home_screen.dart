@@ -84,6 +84,10 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   List<Category> cats = [];
   List<Product> fresh = [];
+
+  /// More of the store's products, loaded only when it has few new ones and the top of the page does
+  /// not show products itself, so the product rows ("new arrivals", "selections") are not empty.
+  List<Product> more = [];
   List<Slide> ads = [];
   List<Slide> heroSlides = [];
   bool loading = true;
@@ -113,6 +117,18 @@ class _HomeScreenState extends State<HomeScreen> {
       final all = asList(d['sliders']).map(Slide.new).where((x) => x.image.isNotEmpty || x.poster.isNotEmpty).toList();
       final top = all.where((x) => '${x.raw['placement'] ?? ''}' == 'hero').toList();
       heroSlides = top.isNotEmpty ? top : all;
+      more = [];
+      if (fresh.length < 8 && BzApp.instance.heroStyle != 'products') {
+        try {
+          final m = await ApiClient.instance.get('/products', query: {'page': 1, 'per_page': 12});
+          final known = fresh.map((p) => p.id).toSet();
+          more = productsFrom(m, [
+            ['data', 'products'],
+            ['data', 'data'],
+            ['data'],
+          ]).where((p) => !known.contains(p.id)).toList();
+        } catch (_) {}
+      }
     } on ApiException catch (e) {
       error = e.message;
     } catch (_) {
@@ -147,8 +163,11 @@ class _HomeScreenState extends State<HomeScreen> {
     if (error != null) return Scaffold(backgroundColor: RD.softCream, body: SafeArea(child: ErrorRetry(error!, load)));
 
     final hero = fresh.take(4).toList();
-    final arrivals = fresh.skip(4).take(4).toList();
-    final curated = fresh.skip(8).take(4).toList();
+    final bzHero = context.read<BzApp>().heroStyle;
+    // The "products" hero shows the first four new products; other tops leave them to the rows below.
+    final rows = bzHero == 'products' ? fresh.skip(4).toList() : [...fresh, ...more];
+    final arrivals = rows.take(4).toList();
+    final curated = rows.skip(4).take(4).toList();
     final bento = _bento();
     final offers = cats.where(_isOffers).toList();
     final gifts = cats.where(_isGifts).toList();
