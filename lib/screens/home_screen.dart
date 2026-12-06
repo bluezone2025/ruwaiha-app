@@ -17,6 +17,7 @@ import '../widgets/common.dart';
 import '../widgets/effects.dart';
 import '../widgets/footer.dart';
 import '../widgets/product_styles.dart';
+import '../widgets/site_blocks.dart';
 import 'cart_screen.dart';
 import 'category_products_screen.dart';
 import 'product_screen.dart';
@@ -63,6 +64,14 @@ String _ar(Category c) => '${c.raw['title_ar'] ?? ''}'.trim();
 String _en(Category c) => '${c.raw['title_en'] ?? ''}'.trim().toLowerCase();
 bool _isOffers(Category c) => _ar(c) == 'عروض' || _en(c).contains('offer');
 bool _isGifts(Category c) => _ar(c).contains('هدايا') || _ar(c).contains('هدية') || _en(c).contains('gift');
+
+/// The title of the sections block set in App Studio (e.g. copied from the website), if any.
+String? _catTitle(BzApp bz, bool ar) {
+  final g = bz.group('categories');
+  final a = '${g['title_ar'] ?? ''}'.trim(), e = '${g['title_en'] ?? ''}'.trim();
+  final t = ar ? (a.isNotEmpty ? a : e) : (e.isNotEmpty ? e : a);
+  return t.isEmpty || t == 'null' ? null : t;
+}
 
 String _size(Product p) => '${p.raw['fragrance_size'] ?? ''}'.trim();
 
@@ -173,6 +182,10 @@ class _HomeScreenState extends State<HomeScreen> {
             case 'collage':
               blocks.add(_CollageHero(slides: heroSlides, cats: bento.isNotEmpty ? bento : cats, cfg: h));
               break;
+            case 'light':
+              blocks.add(LightHero(slides: heroSlides, cfg: h));
+              blocks.add(const SizedBox(height: 4));
+              break;
             default:
               blocks.add(_Hero(items: hero));
           }
@@ -199,12 +212,15 @@ class _HomeScreenState extends State<HomeScreen> {
             case 'list':
               if (pool.isNotEmpty) body = CategoryList(pool.take(6).toList());
               break;
+            case 'pill':
+              if (pool.isNotEmpty) body = CategoryPills(pool.take(6).toList());
+              break;
             default:
               if (bento.isNotEmpty) body = _Bento(bento);
           }
           if (body != null) {
             blocks.add(pad([
-              Reveal(child: _Head(s.t('تسوّق حسب المجموعة', 'Shop by collection'))),
+              Reveal(child: _Head(_catTitle(bz, s.ar) ?? s.t('تسوّق حسب المجموعة', 'Shop by collection'))),
               const SizedBox(height: 16),
               Reveal(index: 1, child: body),
             ]));
@@ -244,6 +260,30 @@ class _HomeScreenState extends State<HomeScreen> {
         case 'footer':
           footer = const HomeFooter();
           break;
+        case 'promos_1':
+        case 'promos_2':
+        case 'promos_3':
+        case 'promos_4': {
+          final list = promosFor('${b['type']}'.substring(7));
+          if (list.isNotEmpty) blocks.add(pad([Reveal(child: PromoGroup(list))]));
+          break;
+        }
+        case 'brands': {
+          final items = brandItems();
+          if (items.isNotEmpty) {
+            final g = bz.group('brands');
+            final t = '${(s.ar ? g['title_ar'] : g['title_en']) ?? ''}'.trim();
+            blocks.add(Padding(
+              padding: const EdgeInsets.only(bottom: 20),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: _Head(t.isNotEmpty && t != 'null' ? t : s.t('الماركات', 'Brands'))),
+                const SizedBox(height: 4),
+                BrandsRow(items),
+              ]),
+            ));
+          }
+          break;
+        }
         case 'all_products':
           blocks.add(pad([
             Center(

@@ -24,6 +24,9 @@ class ProductFilter {
   bool sale = false, stock = false;
   int cat = 0;
 
+  /// Products of one brand only (a brand circle on the home page). Applied to the loaded products.
+  int brand = 0;
+
   bool get priced => min != null || max != null;
   int get count => (priced ? 1 : 0) + (sale ? 1 : 0) + (stock ? 1 : 0) + (cat > 0 ? 1 : 0);
   bool get active => count > 0;
@@ -33,12 +36,14 @@ class ProductFilter {
     ..max = max
     ..sale = sale
     ..stock = stock
-    ..cat = cat;
+    ..cat = cat
+    ..brand = brand;
 
   /// Query parameters the store understands.
   Map<String, dynamic> query() => {
         if (min != null) 'min_price': min!.floor(),
         if (max != null) 'max_price': max!.ceil(),
+        if (brand > 0) 'brand_id': brand,
       };
 }
 
@@ -58,7 +63,10 @@ class PagedProducts extends StatefulWidget {
 
   /// The store filters "on sale" itself; otherwise it is applied to the loaded products.
   final bool serverSale;
-  const PagedProducts({super.key, required this.fetch, this.header, this.sectionFilter = false, this.serverSale = false});
+
+  /// Filter the list opens with (a home banner can open "under 10 KD" or one brand).
+  final ProductFilter? initial;
+  const PagedProducts({super.key, required this.fetch, this.header, this.sectionFilter = false, this.serverSale = false, this.initial});
   @override
   State<PagedProducts> createState() => _PagedProductsState();
 }
@@ -77,6 +85,7 @@ class _PagedProductsState extends State<PagedProducts> {
   @override
   void initState() {
     super.initState();
+    if (widget.initial != null) filter = widget.initial!.copy();
     scroll.addListener(() {
       if (scroll.position.pixels > scroll.position.maxScrollExtent - 600) next();
     });
@@ -100,6 +109,7 @@ class _PagedProductsState extends State<PagedProducts> {
 
   bool _shows(Product p) {
     if (filter.stock && !p.inStock) return false;
+    if (filter.brand > 0 && asInt(p.raw['brand_id']) != filter.brand) return false;
     if (filter.sale && !widget.serverSale && !p.hasDiscount) return false;
     return true;
   }
@@ -136,7 +146,7 @@ class _PagedProductsState extends State<PagedProducts> {
           if (m > top) top = m;
         }
         rounds++;
-      } while (more && rounds < 4 && (filter.stock || (filter.sale && !widget.serverSale)) && shown.length < 8);
+      } while (more && rounds < (filter.brand > 0 ? 6 : 4) && (filter.stock || filter.brand > 0 || (filter.sale && !widget.serverSale)) && shown.length < 8);
     } on ApiException catch (e) {
       if (g != gen) return;
       error = e.message;
@@ -521,7 +531,8 @@ List<Product> productsFrom(dynamic r, List<List<String>> paths) {
 class ProductsScreen extends StatelessWidget {
   final String? type; // new | sale
   final String? title;
-  const ProductsScreen({super.key, this.type, this.title});
+  final ProductFilter? filter;
+  const ProductsScreen({super.key, this.type, this.title, this.filter});
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
@@ -530,6 +541,7 @@ class ProductsScreen extends StatelessWidget {
       body: PagedProducts(
         sectionFilter: true,
         serverSale: type != 'new',
+        initial: filter,
         fetch: (page, per, sort, f) async {
           if (f.cat > 0) {
             final r = await ApiClient.instance.get('/category/${f.cat}', query: {'page': page, 'per_page': per, 'price_sort': sort, ...f.query()});
