@@ -27,6 +27,12 @@ class ProductFilter {
   /// Products of one brand only (a brand circle on the home page). Applied to the loaded products.
   int brand = 0;
 
+  /// Products whose field [attrKey] equals [attrVal] (e.g. booo_audience = girls, from a home tile).
+  String attrKey = '', attrVal = '';
+
+  /// Filters applied to the loaded products only (the store cannot do them).
+  bool get local => brand > 0 || attrKey.isNotEmpty;
+
   bool get priced => min != null || max != null;
   int get count => (priced ? 1 : 0) + (sale ? 1 : 0) + (stock ? 1 : 0) + (cat > 0 ? 1 : 0);
   bool get active => count > 0;
@@ -37,7 +43,9 @@ class ProductFilter {
     ..sale = sale
     ..stock = stock
     ..cat = cat
-    ..brand = brand;
+    ..brand = brand
+    ..attrKey = attrKey
+    ..attrVal = attrVal;
 
   /// Query parameters the store understands.
   Map<String, dynamic> query() => {
@@ -110,6 +118,7 @@ class _PagedProductsState extends State<PagedProducts> {
   bool _shows(Product p) {
     if (filter.stock && !p.inStock) return false;
     if (filter.brand > 0 && asInt(p.raw['brand_id']) != filter.brand) return false;
+    if (filter.attrKey.isNotEmpty && '${p.raw[filter.attrKey] ?? ''}' != filter.attrVal) return false;
     if (filter.sale && !widget.serverSale && !p.hasDiscount) return false;
     return true;
   }
@@ -146,7 +155,7 @@ class _PagedProductsState extends State<PagedProducts> {
           if (m > top) top = m;
         }
         rounds++;
-      } while (more && rounds < (filter.brand > 0 ? 6 : 4) && (filter.stock || filter.brand > 0 || (filter.sale && !widget.serverSale)) && shown.length < 8);
+      } while (more && rounds < (filter.local ? 6 : 4) && (filter.stock || filter.local || (filter.sale && !widget.serverSale)) && shown.length < 8);
     } on ApiException catch (e) {
       if (g != gen) return;
       error = e.message;
