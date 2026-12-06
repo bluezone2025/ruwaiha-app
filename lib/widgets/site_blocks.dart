@@ -143,7 +143,7 @@ class PromoBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
-    final tag = p.text('tag', s.ar), title = p.text('title', s.ar), sub = p.text('sub', s.ar), btn = p.text('btn', s.ar);
+    final tag = p.text('tag', s.ar), title = p.text('title', s.ar), sub = p.text('sub', s.ar), btn = p.text('btn', s.ar), big = p.text('big', s.ar);
     final fixed = height != null;
     final picSide = compact ? 0.0 : (fixed ? (height! - 40).clamp(70.0, 120.0).toDouble() : 112.0);
     Widget? pic;
@@ -184,6 +184,13 @@ class PromoBanner extends StatelessWidget {
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: compact ? 11.5 : 12.5, fontWeight: FontWeight.w500, height: 1.5, color: p.fg.withValues(alpha: .85))),
+        ],
+        if (big.isNotEmpty) ...[
+          const SizedBox(height: 2),
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: Text(big, maxLines: 1, style: TextStyle(fontSize: compact ? 30 : 52, fontWeight: FontWeight.w900, height: 1.1, color: p.fg)),
+          ),
         ],
         if (btn.isNotEmpty) ...[
           SizedBox(height: fixed ? 9 : 12),
@@ -437,37 +444,6 @@ class _LightHeroState extends State<LightHero> {
     }
   }
 
-  Widget _circle({required IconData icon, required VoidCallback onTap, required String label, int badge = 0}) {
-    return Semantics(
-      button: true,
-      label: label,
-      child: Pressable(
-        onTap: onTap,
-        child: Stack(clipBehavior: Clip.none, children: [
-          Container(
-            width: 42,
-            height: 42,
-            decoration: const BoxDecoration(color: _accent, shape: BoxShape.circle),
-            child: Icon(icon, size: 21, color: RColors.ink),
-          ),
-          if (badge > 0)
-            PositionedDirectional(
-              top: -3,
-              end: -3,
-              child: Container(
-                constraints: const BoxConstraints(minWidth: 18),
-                height: 18,
-                padding: const EdgeInsets.symmetric(horizontal: 5),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(color: RColors.ink, borderRadius: BorderRadius.circular(9), border: Border.all(color: Colors.white, width: 1.5)),
-                child: Text('$badge', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700)),
-              ),
-            ),
-        ]),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
@@ -504,11 +480,28 @@ class _LightHeroState extends State<LightHero> {
             ),
           ),
           CartTarget(
-            child: _circle(
-              icon: Icons.shopping_bag_outlined,
+            child: Semantics(
+              button: true,
               label: s.t('السلة', 'Bag'),
-              badge: cart,
-              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CartScreen())),
+              child: Pressable(
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CartScreen())),
+                child: Container(
+                  height: 42,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  decoration: BoxDecoration(color: _accent, borderRadius: BorderRadius.circular(30)),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    const Icon(Icons.shopping_cart_outlined, size: 20, color: RColors.ink),
+                    const SizedBox(width: 6),
+                    Container(
+                      constraints: const BoxConstraints(minWidth: 22),
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+                      alignment: Alignment.center,
+                      child: Text('$cart', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: RColors.ink)),
+                    ),
+                  ]),
+                ),
+              ),
             ),
           ),
         ]),
