@@ -118,9 +118,9 @@ class _HomeScreenState extends State<HomeScreen> {
       final top = all.where((x) => '${x.raw['placement'] ?? ''}' == 'hero').toList();
       heroSlides = top.isNotEmpty ? top : all;
       more = [];
-      if (fresh.length < 8 && BzApp.instance.heroStyle != 'products') {
+      if (fresh.length < 16 && BzApp.instance.heroStyle != 'products') {
         try {
-          final m = await ApiClient.instance.get('/products', query: {'page': 1, 'per_page': 12});
+          final m = await ApiClient.instance.get('/products', query: {'page': 1, 'per_page': 20});
           final known = fresh.map((p) => p.id).toSet();
           more = productsFrom(m, [
             ['data', 'products'],
@@ -163,11 +163,22 @@ class _HomeScreenState extends State<HomeScreen> {
     if (error != null) return Scaffold(backgroundColor: RD.softCream, body: SafeArea(child: ErrorRetry(error!, load)));
 
     final hero = fresh.take(4).toList();
-    final bzHero = context.read<BzApp>().heroStyle;
+    final bz0 = context.read<BzApp>();
+    final bzHero = bz0.heroStyle;
     // The "products" hero shows the first four new products; other tops leave them to the rows below.
     final rows = bzHero == 'products' ? fresh.skip(4).toList() : [...fresh, ...more];
     final arrivals = rows.take(4).toList();
     final curated = rows.skip(4).take(4).toList();
+    final extra = rows.skip(8).take(6).toList();
+    final slider = bz0.opt('sections', 'rows', 'grid') == 'slider';
+    String? sec(String k) {
+      final g = bz0.group('sections');
+      final a = '${g['${k}_ar'] ?? ''}'.trim(), e = '${g['${k}_en'] ?? ''}'.trim();
+      final t = s.ar ? (a.isNotEmpty ? a : e) : (e.isNotEmpty ? e : a);
+      return t.isEmpty || t == 'null' ? null : t;
+    }
+
+    Widget rowOf(List<Product> items, {String? badge}) => slider ? _Slider(items, badge: badge) : _Grid(items, badge: badge);
     final bento = _bento();
     final offers = cats.where(_isOffers).toList();
     final gifts = cats.where(_isGifts).toList();
@@ -254,9 +265,10 @@ class _HomeScreenState extends State<HomeScreen> {
         case 'new_arrivals':
           if (arrivals.isNotEmpty) {
             blocks.add(pad([
-              _Head(s.t('وصل حديثاً', 'New arrivals'), link: s.t('مشاهدة المزيد', 'See more'), onLink: () => _openAll(context)),
+              _Head(sec('new_title') ?? s.t('وصل حديثاً', 'New arrivals'),
+                  link: slider ? s.t('عرض الكل', 'View all') : s.t('مشاهدة المزيد', 'See more'), onLink: () => _openAll(context)),
               const SizedBox(height: 12),
-              _Grid(arrivals, badge: s.t('جديد', 'New')),
+              rowOf(arrivals, badge: s.t('جديد', 'New')),
             ]));
           }
           break;
@@ -267,19 +279,28 @@ class _HomeScreenState extends State<HomeScreen> {
           if (curated.isNotEmpty) {
             blocks.add(pad([
               _Head(
-                s.t('مختارات $brand', '$brand selections'),
-                sub: s.t('توليفات استثنائية صُممت لأصحاب الذوق الرفيع', 'Exceptional blends for refined taste'),
+                sec('best_title') ?? s.t('مختارات $brand', '$brand selections'),
+                sub: sec('best_title') != null ? null : s.t('توليفات استثنائية صُممت لأصحاب الذوق الرفيع', 'Exceptional blends for refined taste'),
                 link: s.t('عرض الكل', 'View all'),
                 onLink: () => _openAll(context),
                 strongLink: true,
               ),
               const SizedBox(height: 12),
-              _Grid(curated),
+              rowOf(curated),
             ]));
           }
           break;
         case 'featured_ad':
           if (ads.isNotEmpty) blocks.add(pad([Reveal(child: _FeaturedAd(ads.first))]));
+          break;
+        case 'more_products':
+          if (extra.isNotEmpty) {
+            blocks.add(pad([
+              _Head(sec('more_title') ?? s.t('اكتشف المزيد', 'Discover more'), link: s.t('عرض الكل', 'View all'), onLink: () => _openAll(context), strongLink: true),
+              const SizedBox(height: 12),
+              rowOf(extra),
+            ]));
+          }
           break;
         case 'footer':
           footer = const HomeFooter();
@@ -727,6 +748,27 @@ class _Head extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ar = context.watch<AppState>().ar;
+    if (BzApp.instance.opt('sections', 'head', 'plain') == 'bar') {
+      // like the website: a bold title over a short accent bar, the link in an accent pill
+      return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text(title, style: rf(19, weight: FontWeight.w800)),
+            const SizedBox(height: 5),
+            Container(width: 46, height: 4, decoration: BoxDecoration(color: RD.gold, borderRadius: BorderRadius.circular(4))),
+          ]),
+        ),
+        if (link != null)
+          Pressable(
+            onTap: onLink,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+              decoration: BoxDecoration(color: RD.gold, borderRadius: BorderRadius.circular(30)),
+              child: Text(link!, style: rf(12, weight: FontWeight.w800)),
+            ),
+          ),
+      ]);
+    }
     return Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -834,6 +876,30 @@ class _Grid extends StatelessWidget {
   }
 }
 
+/// Product cards in a row that slides sideways (App Studio "صفوف المنتجات: شريط متحرك").
+class _Slider extends StatelessWidget {
+  final List<Product> items;
+  final String? badge;
+  const _Slider(this.items, {this.badge});
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, box) {
+      final w = (box.maxWidth - 12) / 2.15;
+      final h = ProductLook.extent(w);
+      return SizedBox(
+        height: h,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          clipBehavior: Clip.none,
+          itemCount: items.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 12),
+          itemBuilder: (_, k) => SizedBox(width: w, height: h, child: Reveal(index: k, child: ProductCard(items[k], badge: badge))),
+        ),
+      );
+    });
+  }
+}
+
 /// Opens what a slider points to (product, section, external link or video), else all products.
 Future<void> _openSlide(BuildContext context, Slide ad) async {
     final type = '${ad.raw['type'] ?? ''}';
@@ -931,6 +997,25 @@ class _HomeSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final top = MediaQuery.of(context).padding.top;
+    if (BzApp.instance.heroStyle == 'light') {
+      // the light top: white header, search field and a banner, all as soft placeholders
+      return Shimmer(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(16, top + 12, 16, 0),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: const [
+            Row(children: [SkeletonBox(width: 90, height: 34, radius: 10), Spacer(), SkeletonBox(width: 42, height: 42, radius: 21)]),
+            SizedBox(height: 12),
+            SkeletonBox(height: 46, radius: 23),
+            SizedBox(height: 16),
+            SkeletonBox(height: 182, radius: 22),
+            SizedBox(height: 24),
+            SkeletonBox(width: 140, height: 18, radius: 8),
+            SizedBox(height: 14),
+            Row(children: [Expanded(child: SkeletonBox(height: 170, radius: 20)), SizedBox(width: 12), Expanded(child: SkeletonBox(height: 170, radius: 20))]),
+          ]),
+        ),
+      );
+    }
     return SingleChildScrollView(
       physics: const NeverScrollableScrollPhysics(),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
