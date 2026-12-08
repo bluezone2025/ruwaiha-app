@@ -402,7 +402,12 @@ class _HomeScreenState extends State<HomeScreen> {
             blocks.add(Padding(
               padding: const EdgeInsets.only(bottom: 20),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: _Head(t.isNotEmpty && t != 'null' ? t : s.t('الماركات', 'Brands'))),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  // the Booo website: «كل العلامات» next to «ماركات تحبها!»
+                  child: _Head(t.isNotEmpty && t != 'null' ? t : s.t('الماركات', 'Brands'),
+                      link: BK.live(context) ? s.t('كل العلامات', 'All brands') : null, onLink: BK.live(context) ? () => _openAll(context) : null),
+                ),
                 const SizedBox(height: 4),
                 BrandsRow(items),
               ]),

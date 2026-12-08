@@ -2,6 +2,7 @@
 // its side menu, and the top bar of the inner pages, in the site's own look.
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../api/api_client.dart';
@@ -9,14 +10,11 @@ import '../api/models.dart';
 import '../app_config.dart';
 import '../config.dart';
 import '../main.dart';
-import '../screens/account_screen.dart';
-import '../screens/auth_screens.dart';
 import '../screens/cart_screen.dart';
-import '../screens/categories_screen.dart';
+import '../screens/product_screen.dart';
 import '../screens/category_products_screen.dart';
 import '../screens/products_screen.dart';
 import '../screens/search_screen.dart';
-import '../screens/wishlist_screen.dart';
 import '../state/app_state.dart';
 import '../widgets/common.dart';
 import '../widgets/effects.dart';
@@ -90,10 +88,10 @@ class BoooTopRow extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Row(children: [
-          back
-              ? BoooCircle(onTap: () => Navigator.of(context).maybePop(), child: Text(s.ar ? '›' : '‹', style: BK.t(18, w: FontWeight.w900)))
-              : _Round(label: s.t('القائمة', 'Menu'), onTap: () => openBoooMenu(context), child: const Icon(Icons.menu_rounded, size: 21, color: BK.ink)),
-          const SizedBox(width: 12),
+          if (back) ...[
+            BoooCircle(onTap: () => Navigator.of(context).maybePop(), child: Text(s.ar ? '›' : '‹', style: BK.t(18, w: FontWeight.w900))),
+            const SizedBox(width: 12),
+          ],
           GestureDetector(
             onTap: () {
               Navigator.of(context).popUntil((r) => r.isFirst);
@@ -102,6 +100,7 @@ class BoooTopRow extends StatelessWidget {
             child: SizedBox(height: 36, width: 96, child: logo.isEmpty ? Text(AppConfig.appName, style: BK.t(BK.lg, w: FontWeight.w900)) : NetImage(logo, fit: BoxFit.contain)),
           ),
           const Spacer(),
+          const BoooBell(),
           _Round(
             label: s.ar ? 'English' : 'العربية',
             onTap: () => s.setLang(s.ar ? 'en' : 'ar'),
@@ -179,177 +178,195 @@ class BoooBar extends StatelessWidget {
       );
 }
 
-/// The site's side menu (partials/booo/mobile_menu.blade.php).
-Future<void> openBoooMenu(BuildContext context) {
-  return showGeneralDialog(
-    context: context,
-    barrierDismissible: true,
-    barrierLabel: 'menu',
-    barrierColor: const Color(0x661F1F1F),
-    transitionDuration: const Duration(milliseconds: 260),
-    pageBuilder: (ctx, _, __) => const _BoooMenu(),
-    transitionBuilder: (ctx, a, _, child) {
-      final ar = Directionality.of(ctx) == TextDirection.rtl;
-      return SlideTransition(position: Tween(begin: Offset(ar ? 1 : -1, 0), end: Offset.zero).animate(CurvedAnimation(parent: a, curve: Curves.easeOutCubic)), child: child);
-    },
-  );
-}
 
-class _BoooMenu extends StatefulWidget {
-  const _BoooMenu();
+/// The notifications bell (the website's partials/booo/bell): the unread number in a yellow bubble;
+/// opens the list. Hidden when the store's notifications are off. What was seen is kept on the device.
+class BoooBell extends StatefulWidget {
+  const BoooBell({super.key});
   @override
-  State<_BoooMenu> createState() => _BoooMenuState();
+  State<BoooBell> createState() => _BoooBellState();
 }
 
-class _BoooMenuState extends State<_BoooMenu> {
-  List<Category> cats = [];
+class BoooNotes {
+  static List<Map<String, dynamic>> items = [];
+  static bool on = false;
+  static int seen = 0;
+  static DateTime? _at;
+  static final changed = ValueNotifier(0);
 
+  static Future<void> load({bool force = false}) async {
+    if (!force && _at != null && DateTime.now().difference(_at!) < const Duration(minutes: 5)) return;
+    _at = DateTime.now();
+    try {
+      final p = await SharedPreferences.getInstance();
+      seen = p.getInt('booo_nseen') ?? 0;
+      final r = await ApiClient.instance.get('/booo/notifications');
+      on = dig(r, ['data', 'on']) == true;
+      items = asList(dig(r, ['data', 'items']));
+    } catch (_) {}
+    changed.value++;
+  }
+
+  static int get unread => items.where((n) => asInt(n['at']) > seen).length;
+
+  static Future<void> markSeen() async {
+    seen = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    try {
+      (await SharedPreferences.getInstance()).setInt('booo_nseen', seen);
+    } catch (_) {}
+    changed.value++;
+  }
+}
+
+class _BoooBellState extends State<BoooBell> {
   @override
   void initState() {
     super.initState();
-    () async {
-      try {
-        final r = await ApiClient.instance.get('/categories');
-        final got = asList(dig(r, ['data', 'categories']) ?? r['data']).map(Category.new).toList();
-        if (mounted) setState(() => cats = got);
-      } catch (_) {}
-    }();
+    BoooNotes.load();
   }
 
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
-    final u = s.user ?? {};
-    final first = '${u['name'] ?? ''}'.trim().split(' ').first;
-    final nav = Navigator.of(context);
-    void open(Widget page) {
-      nav.pop();
-      _go(nav.context, page);
-    }
-
-    Widget row(IconData icon, String t, VoidCallback onTap) => InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(14),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-            child: Row(children: [
-              Icon(icon, size: 19, color: BK.ink),
-              const SizedBox(width: 12),
-              Expanded(child: Text(t, style: BK.t(BK.base, w: FontWeight.w800))),
-              Icon(s.ar ? Icons.chevron_left_rounded : Icons.chevron_right_rounded, size: 18, color: BK.mute),
-            ]),
-          ),
-        );
-    Widget label(String t) => Padding(padding: const EdgeInsets.fromLTRB(12, 18, 12, 6), child: Text(t, style: BK.t(BK.xs, color: BK.mute, w: FontWeight.w800)));
-
-    return Align(
-      alignment: AlignmentDirectional.centerStart,
-      child: Material(
-        color: Colors.white,
-        child: SizedBox(
-          width: MediaQuery.of(context).size.width * .86,
-          height: double.infinity,
-          child: SafeArea(
-            child: Column(children: [
-              Container(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: BK.line))),
-                child: Row(children: [
-                  Expanded(child: Text(s.t('القائمة', 'Menu'), style: BK.t(BK.lg, w: FontWeight.w900))),
-                  BoooCircle(size: 36, onTap: () => nav.pop(), child: Text('✕', style: BK.t(BK.sm, w: FontWeight.w800))),
-                ]),
+    return ValueListenableBuilder<int>(
+      valueListenable: BoooNotes.changed,
+      builder: (_, __, ___) {
+        if (!BoooNotes.on) return const SizedBox.shrink();
+        final n = BoooNotes.unread;
+        return Padding(
+          padding: const EdgeInsetsDirectional.only(end: 8),
+          child: Stack(clipBehavior: Clip.none, children: [
+            _Round(
+              label: s.t('الإشعارات', 'Notifications'),
+              onTap: () => _go(context, const BoooNotificationsScreen()),
+              child: const Icon(Icons.notifications_none_rounded, size: 21, color: BK.ink),
+            ),
+            if (n > 0)
+              PositionedDirectional(
+                top: -4,
+                end: -4,
+                child: Container(
+                  constraints: const BoxConstraints(minWidth: 20),
+                  height: 20,
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: BK.yellow, borderRadius: BorderRadius.circular(99), border: Border.all(color: Colors.white, width: 2)),
+                  child: Text(n > 99 ? '99' : '$n', style: BK.t(10, w: FontWeight.w900)),
+                ),
               ),
-              Expanded(
-                child: ListView(padding: const EdgeInsets.all(12), children: [
-                  // sign in / hello
-                  GestureDetector(
-                    onTap: () {
-                      if (!s.signedIn) return open(const LoginScreen());
-                      nav.pop();
-                      Shell.goTab(nav.context, 3);
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(color: BK.main, borderRadius: BorderRadius.circular(20)),
-                      child: Row(children: [
-                        Container(width: 44, height: 44, decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle), child: const Icon(Icons.person_outline_rounded, color: BK.ink)),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(s.signedIn ? '${s.t('أهلاً، ', 'Hi, ')}$first' : s.t('تسجيل الدخول', 'Sign in'), style: BK.t(BK.base, w: FontWeight.w900)),
-                            Text(s.signedIn ? s.t('طلباتك وعناوينك ومفضلتك', 'Your orders, addresses and wishlist') : s.t('أو أنشئ حساباً جديداً', 'or create a new account'),
-                                style: BK.t(BK.xs, color: BK.mute, w: FontWeight.w600)),
-                          ]),
-                        ),
-                      ]),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  row(Icons.home_outlined, s.t('الرئيسية', 'Home'), () {
-                    nav.pop();
-                    nav.popUntil((r) => r.isFirst);
-                    Shell.goTab(nav.context, 0);
-                  }),
-                  row(Icons.grid_view_rounded, s.t('كل الفئات', 'All categories'), () => open(const CategoriesScreen(back: true))),
-                  row(Icons.local_offer_outlined, s.t('العروض', 'Offers'), () => open(boooList(s.t('العروض', 'Offers'), {'discount': '1'}))),
-                  row(Icons.auto_awesome_outlined, s.t('وصل حديثاً', 'New arrivals'), () => open(boooList(s.t('وصل حديثاً', 'New arrivals'), {'tag': 'new'}, type: 'new'))),
-                  row(Icons.local_fire_department_outlined, s.t('الأكثر مبيعاً', 'Best sellers'), () => open(boooList(s.t('الأكثر مبيعاً', 'Best sellers'), {'tag': 'best'}))),
-                  row(Icons.card_giftcard_rounded, s.t('ألعاب المفاجآت', 'Surprise toys'), () => open(boooList(s.t('ألعاب المفاجآت', 'Surprise toys'), {'tag': 'surprise'}))),
-                  if (cats.isNotEmpty) ...[
-                    label(s.t('تسوق بالفئة', 'Shop by category')),
-                    for (final c in cats) row(Icons.toys_outlined, c.title(s.ar), () => open(CategoryProductsScreen(category: c))),
-                  ],
-                  label(s.t('حسابي', 'My account')),
-                  if (s.signedIn) row(Icons.receipt_long_outlined, s.t('طلباتي', 'My orders'), () => open(const OrdersScreen())),
-                  row(Icons.favorite_border_rounded, s.t('المفضلة', 'Wishlist'), () => open(const WishlistScreen())),
-                  if (s.signedIn)
-                    row(Icons.logout_rounded, s.t('تسجيل الخروج', 'Sign out'), () async {
-                      nav.pop();
-                      await s.logout();
-                    }),
-                  const SizedBox(height: 12),
-                  Row(children: [
-                    Expanded(
-                      child: GestureDetector(
-                        onTap: () {
-                          nav.pop();
-                          s.setLang(s.ar ? 'en' : 'ar');
-                        },
-                        child: Container(
-                          height: 46,
-                          decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: BK.line, width: 1.5)),
-                          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                            const Icon(Icons.language_rounded, size: 18, color: BK.ink),
-                            const SizedBox(width: 6),
-                            Text(s.ar ? 'English' : 'العربية', style: BK.t(BK.sm, w: FontWeight.w800)),
-                          ]),
-                        ),
-                      ),
-                    ),
-                    if (boooWhatsapp().isNotEmpty) ...[
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: GestureDetector(
-                          onTap: () => launchUrl(Uri.parse('https://api.whatsapp.com/send?phone=${boooWhatsapp()}'), mode: LaunchMode.externalApplication),
+          ]),
+        );
+      },
+    );
+  }
+}
+
+/// The bell's list: picture (or 🔔), title, text and how long ago; a tap opens the product or section.
+class BoooNotificationsScreen extends StatefulWidget {
+  const BoooNotificationsScreen({super.key});
+  @override
+  State<BoooNotificationsScreen> createState() => _BoooNotificationsScreenState();
+}
+
+class _BoooNotificationsScreenState extends State<BoooNotificationsScreen> {
+  bool loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    () async {
+      await BoooNotes.load(force: true);
+      await BoooNotes.markSeen();
+      if (mounted) setState(() => loading = false);
+    }();
+  }
+
+  String ago(AppState s, int t) {
+    final d = DateTime.now().millisecondsSinceEpoch ~/ 1000 - t;
+    if (d < 3600) return s.t('منذ ${(d / 60).floor().clamp(1, 59)} د', '${(d / 60).floor().clamp(1, 59)}m ago');
+    if (d < 86400) return s.t('منذ ${(d / 3600).floor()} س', '${(d / 3600).floor()}h ago');
+    return s.t('منذ ${(d / 86400).floor()} يوم', '${(d / 86400).floor()}d ago');
+  }
+
+  void open(Map<String, dynamic> n) {
+    final pid = asInt(n['product_id']), cid = asInt(n['category_id']);
+    switch ('${n['link_type']}') {
+      case 'product':
+        if (pid > 0) _go(context, ProductScreen(productId: pid));
+        return;
+      case 'category':
+        if (cid > 0) _go(context, CategoryProductsScreen(categoryId: cid));
+        return;
+      case 'url':
+        final u = '${n['link'] ?? ''}';
+        if (u.startsWith('http')) launchUrl(Uri.parse(u), mode: LaunchMode.externalApplication);
+        return;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final items = BoooNotes.items;
+    return Scaffold(
+      backgroundColor: Colors.white,
+      appBar: BrandHeader(showBack: true, title: s.t('الإشعارات', 'Notifications')),
+      body: loading
+          ? const Center(child: CircularProgressIndicator(color: BK.ink, strokeWidth: 2))
+          : RefreshIndicator(
+              color: BK.ink,
+              onRefresh: () async {
+                await BoooNotes.load(force: true);
+                await BoooNotes.markSeen();
+                if (mounted) setState(() {});
+              },
+              child: ListView(padding: const EdgeInsets.all(16), physics: const AlwaysScrollableScrollPhysics(), children: [
+                if (items.isEmpty)
+                  Container(
+                    padding: const EdgeInsets.all(32),
+                    decoration: BK.box(),
+                    child: Column(children: [
+                      const Text('🔔', style: TextStyle(fontSize: 44)),
+                      const SizedBox(height: 10),
+                      Text(s.t('لا توجد إشعارات حالياً', 'No notifications yet'), style: BK.t(BK.md, w: FontWeight.w900)),
+                    ]),
+                  )
+                else
+                  Container(
+                    decoration: BK.box(),
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(children: [
+                      for (int i = 0; i < items.length; i++)
+                        InkWell(
+                          onTap: () => open(items[i]),
                           child: Container(
-                            height: 46,
-                            decoration: BoxDecoration(color: BK.main, borderRadius: BorderRadius.circular(14)),
-                            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                              const Icon(Icons.chat_rounded, size: 18, color: BK.ink),
-                              const SizedBox(width: 6),
-                              Text(s.t('واتساب', 'WhatsApp'), style: BK.t(BK.sm, w: FontWeight.w800)),
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(border: i < items.length - 1 ? const Border(bottom: BorderSide(color: BK.line)) : null),
+                            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Container(
+                                width: 48,
+                                height: 48,
+                                clipBehavior: Clip.antiAlias,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(color: BK.yellow, borderRadius: BorderRadius.circular(12)),
+                                child: '${items[i]['image'] ?? ''}'.startsWith('http') ? NetImage('${items[i]['image']}') : const Text('🔔', style: TextStyle(fontSize: 18)),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                  Text('${items[i]['title'] ?? ''}', style: BK.t(BK.sm, w: FontWeight.w900)),
+                                  if ('${items[i]['body'] ?? ''}'.isNotEmpty) Text('${items[i]['body']}', style: BK.t(BK.xs, color: BK.mute, w: FontWeight.w600, height: 1.6)),
+                                  const SizedBox(height: 4),
+                                  Text(ago(s, asInt(items[i]['at'])), style: BK.t(11, color: BK.mute)),
+                                ]),
+                              ),
                             ]),
                           ),
                         ),
-                      ),
-                    ],
-                  ]),
-                ]),
-              ),
-            ]),
-          ),
-        ),
-      ),
+                    ]),
+                  ),
+              ]),
+            ),
     );
   }
 }
