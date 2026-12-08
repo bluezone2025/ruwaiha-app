@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../api/api_client.dart';
 import '../api/models.dart';
 import '../app_config.dart';
+import '../booo/addresses.dart';
 import '../booo/invoice.dart';
 import '../booo/kit.dart';
 import '../config.dart';
@@ -77,6 +78,7 @@ class AccountScreen extends StatelessWidget {
               ),
               item(Icons.person_outline_rounded, s.t('بياناتي الشخصية', 'My details'), () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BoooProfileScreen()))),
               item(Icons.inventory_2_outlined, s.t('طلباتي', 'My orders'), () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OrdersScreen()))),
+              item(Icons.location_on_outlined, s.t('العناوين المحفوظة', 'Saved addresses'), () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BoooAddressesScreen()))),
               item(Icons.favorite_border_rounded, s.t('المفضلة', 'Wishlist'), () => Shell.goTab(context, 2)),
               item(Icons.logout_rounded, s.t('تسجيل الخروج', 'Sign out'), () async {
                 await s.logout();

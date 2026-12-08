@@ -32,6 +32,24 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   String cutoff = '';
   bool cutoffAfter = false;
   final gBlock = TextEditingController(), gStreet = TextEditingController(), gBuilding = TextEditingController();
+
+  /// The customer's saved addresses (the website's «التوصيل إلى:»), and the one in use.
+  List<Map<String, dynamic>> saved = [];
+  int savedOn = 0;
+
+  void useSaved(Map<String, dynamic> a) {
+    final city = asInt(a['city_id']);
+    for (final e in places.entries) {
+      final cs = e.value is Map ? asList((e.value as Map)['cities']) : const <Map<String, dynamic>>[];
+      if (cs.any((c) => asInt(c['id']) == city)) country = e.key;
+    }
+    cityId = city;
+    regionId = asInt(a['region_id']);
+    block.text = '${a['block'] ?? ''}';
+    street.text = '${a['street'] ?? ''}';
+    house.text = '${a['building'] ?? ''}';
+    savedOn = asInt(a['id']);
+  }
   List<String> methods = [];
   double _sub = 0;   // the bag's subtotal, for the delivery price (free over the store's amount)
   final floor = TextEditingController(), rName = TextEditingController(), rPhone = TextEditingController();
@@ -98,6 +116,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           cutoff = c is Map ? '${c['text'] ?? ''}' : '';
           cutoffAfter = c is Map && c['after'] == true;
           freeMax = asDouble(dig(r, ['data', 'free_max']));
+          saved = asList(dig(r, ['data', 'addresses']));
+          if (saved.isNotEmpty) useSaved(saved.firstWhere((a) => a['default'] == true, orElse: () => saved.first));
           final pm = dig(r, ['data', 'payment_methods']);
           methods = pm is List ? pm.map((e) => '$e').toList() : <String>[];
           gifting = dig(r, ['data', 'gifting']) == true;
@@ -815,6 +835,45 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         seg(false, Icons.local_shipping_outlined, s.t('التوصيل إليّ', 'Deliver to me')),
                         const SizedBox(width: 6),
                         seg(true, Icons.card_giftcard_rounded, s.t('إرسال كهدية', 'Send as a gift')),
+                      ]),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                  if (saved.isNotEmpty && !(giftMode && gifting)) ...[
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: BK.line)),
+                      child: Row(children: [
+                        const Icon(Icons.location_on_outlined, size: 16, color: BK.ink),
+                        const SizedBox(width: 4),
+                        Text(s.t('التوصيل إلى:', 'Deliver to:'), style: BK.t(BK.xs, w: FontWeight.w900)),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(children: [
+                              for (final a in saved)
+                                Padding(
+                                  padding: const EdgeInsetsDirectional.only(end: 6),
+                                  child: GestureDetector(
+                                    onTap: () => setState(() => useSaved(a)),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                      decoration: BoxDecoration(
+                                        color: savedOn == asInt(a['id']) ? BK.main : Colors.white,
+                                        borderRadius: BorderRadius.circular(99),
+                                        border: Border.all(color: savedOn == asInt(a['id']) ? BK.main : BK.line),
+                                      ),
+                                      child: Text.rich(TextSpan(children: [
+                                        TextSpan(text: '${a['label']}', style: BK.t(BK.xs, w: FontWeight.w800)),
+                                        TextSpan(text: '  ${'${a['where'] ?? ''}'.split(' — ').last}', style: BK.t(BK.xs, color: BK.mute, w: FontWeight.w600)),
+                                      ])),
+                                    ),
+                                  ),
+                                ),
+                            ]),
+                          ),
+                        ),
                       ]),
                     ),
                     const SizedBox(height: 16),
