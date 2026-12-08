@@ -57,6 +57,13 @@ void _openCategory(BuildContext context, Category c) {
   Navigator.of(context).push(MaterialPageRoute(builder: (_) => CategoryProductsScreen(category: c)));
 }
 
+/// "View all" of a home row: its own website list when App Studio set one, else all products.
+void _openList(BuildContext context, String key, String? title) {
+  final q = '${BzApp.instance.group('sections')['${key}_query'] ?? ''}'.trim();
+  if (q.isEmpty || q == 'null') return _openAll(context);
+  openSiteLink(context, 'query', q, title: title ?? '');
+}
+
 void _openAll(BuildContext context) {
   Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProductsScreen()));
 }
@@ -98,6 +105,9 @@ class _HomeScreenState extends State<HomeScreen> {
   /// not show products itself, so the product rows ("new arrivals", "selections") are not empty.
   List<Product> more = [];
   List<Slide> ads = [];
+
+  /// Rows that show one of the website's own lists (App Studio sections new_query / best_query / more_query).
+  Map<String, List<Product>> lists = {};
   List<Slide> heroSlides = [];
   bool loading = true;
   String? error;
@@ -138,6 +148,22 @@ class _HomeScreenState extends State<HomeScreen> {
           ]).where((p) => !known.contains(p.id)).toList();
         } catch (_) {}
       }
+      // the rows that follow the website's lists (e.g. «الأكثر مبيعاً» = tag=best)
+      final got = <String, List<Product>>{};
+      for (final k in const ['new', 'best', 'more']) {
+        final q = '${BzApp.instance.group('sections')['${k}_query'] ?? ''}'.trim();
+        if (q.isEmpty || q == 'null') continue;
+        try {
+          final m = await ApiClient.instance.get('/products', query: {'page': 1, 'per_page': 12, ...ProductFilter.parse(q)});
+          SiteLists.seen(m);
+          got[k] = productsFrom(m, [
+            ['data', 'products'],
+            ['data', 'data'],
+            ['data'],
+          ]);
+        } catch (_) {}
+      }
+      lists = got;
     } on ApiException catch (e) {
       error = e.message;
     } catch (_) {
@@ -176,12 +202,12 @@ class _HomeScreenState extends State<HomeScreen> {
     final bzHero = bz0.heroStyle;
     // The "products" hero shows the first four new products; other tops leave them to the rows below.
     final rows = bzHero == 'products' ? fresh.skip(4).toList() : [...fresh, ...more];
-    final arrivals = rows.take(4).toList();
+    final arrivals = lists['new'] ?? rows.take(4).toList();
     // A small store (few products) still fills every row, like its website does: a row that has no
     // products of its own shows the store's products from the other end.
     final back = rows.reversed.toList();
-    final curated = rows.length > 4 ? rows.skip(4).take(4).toList() : back.take(4).toList();
-    final extra = rows.length > 8 ? rows.skip(8).take(6).toList() : back.take(6).toList();
+    final curated = lists['best'] ?? (rows.length > 4 ? rows.skip(4).take(4).toList() : back.take(4).toList());
+    final extra = lists['more'] ?? (rows.length > 8 ? rows.skip(8).take(6).toList() : back.take(6).toList());
     final slider = bz0.opt('sections', 'rows', 'grid') == 'slider';
     String? sec(String k) {
       final g = bz0.group('sections');
@@ -303,7 +329,7 @@ class _HomeScreenState extends State<HomeScreen> {
             blocks.add(pad([
               _Head(sec('new_title') ?? s.t('وصل حديثاً', 'New arrivals'),
                   tag: sec('new_tag'),
-                  link: slider ? s.t('عرض الكل', 'View all') : s.t('مشاهدة المزيد', 'See more'), onLink: () => _openAll(context)),
+                  link: slider ? s.t('عرض الكل', 'View all') : s.t('مشاهدة المزيد', 'See more'), onLink: () => _openList(context, 'new', sec('new_title'))),
               const SizedBox(height: 12),
               rowOf(arrivals, badge: s.t('جديد', 'New')),
             ]));
@@ -320,7 +346,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 tag: sec('best_tag'),
                 sub: sec('best_title') != null ? null : s.t('توليفات استثنائية صُممت لأصحاب الذوق الرفيع', 'Exceptional blends for refined taste'),
                 link: s.t('عرض الكل', 'View all'),
-                onLink: () => _openAll(context),
+                onLink: () => _openList(context, 'best', sec('best_title')),
                 strongLink: true,
               ),
               const SizedBox(height: 12),
@@ -334,7 +360,7 @@ class _HomeScreenState extends State<HomeScreen> {
         case 'more_products':
           if (extra.isNotEmpty) {
             blocks.add(pad([
-              _Head(sec('more_title') ?? s.t('اكتشف المزيد', 'Discover more'), tag: sec('more_tag'), link: s.t('عرض الكل', 'View all'), onLink: () => _openAll(context), strongLink: true),
+              _Head(sec('more_title') ?? s.t('اكتشف المزيد', 'Discover more'), tag: sec('more_tag'), link: s.t('عرض الكل', 'View all'), onLink: () => _openList(context, 'more', sec('more_title')), strongLink: true),
               const SizedBox(height: 12),
               rowOf(extra),
             ]));

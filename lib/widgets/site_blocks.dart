@@ -91,6 +91,14 @@ void openSiteLink(BuildContext context, String type, String value, {String title
         return;
       }
       break;
+    case 'query':
+      // one of the website's own lists (e.g. tag=best, audience=girls, section=2)
+      final q = ProductFilter.parse(v);
+      if (q.isNotEmpty) {
+        nav.push(MaterialPageRoute(builder: (_) => ProductsScreen(title: t, type: q['tag'] == 'new' ? 'new' : null, filter: ProductFilter()..extra = q)));
+        return;
+      }
+      break;
     case 'url':
       if (v.startsWith('https://')) {
         launchUrl(Uri.parse(v), mode: LaunchMode.externalApplication);
