@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../api/models.dart';
+import '../booo/kit.dart';
 import '../app_config.dart';
 import '../config.dart';
 import '../screens/cart_screen.dart';
@@ -553,7 +554,8 @@ class _LightHeroState extends State<LightHero> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark.copyWith(statusBarColor: Colors.transparent),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        header,
+        // the Booo website's own header already sits above the page
+        if (!BK.live(context)) header,
         if (n > 0) ...[
           const SizedBox(height: 14),
           SizedBox(
