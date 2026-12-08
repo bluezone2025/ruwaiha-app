@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../api/api_client.dart';
 import '../api/models.dart';
 import '../app_config.dart';
+import '../booo/kit.dart';
 import '../config.dart';
 import '../main.dart';
 import '../state/app_state.dart';
@@ -84,8 +85,12 @@ class FilterLook {
 /// The store understands the website's own lists (age groups, deals first...): seen in its answers.
 class SiteLists {
   static bool on = false;
+
+  /// How many products the last list has in all (the website's «N لعبة متوفرة»).
+  static int total = -1;
   static void seen(dynamic r) {
     if (r is Map && r['filters'] is Map && '${(r['filters'] as Map)['site_filters']}' == '1') on = true;
+    total = r is Map && r['pagination'] is Map ? asInt((r['pagination'] as Map)['total']) : -1;
   }
 
   static const ages = [('0-3', '0 - 3'), ('3-5', '3 - 5'), ('5-7', '5 - 7'), ('7+', '7+')];
@@ -512,10 +517,306 @@ class _PagedProductsState extends State<PagedProducts> {
     );
   }
 
+  // ------------------------------------------------------------------ Booo website collection
+
+  final findCtl = TextEditingController();
+  int findGen = 0;
+
+  void find(String v) {
+    final g = ++findGen;
+    Future.delayed(const Duration(milliseconds: 450), () {
+      if (!mounted || g != findGen) return;
+      final f = filter.copy();
+      if (v.trim().isEmpty) {
+        f.extra.remove('search');
+      } else {
+        f.extra['search'] = v.trim();
+      }
+      apply(f);
+    });
+  }
+
+  bool get boooFiltered => filter.max != null || filter.age.isNotEmpty || filter.extra['discount'] == '1' || (filter.extra['search'] ?? '').isNotEmpty;
+
+  /// The website's filter drawer: max price 5–50, age group, discounted only.
+  Future<void> boooFilters(BuildContext context) async {
+    final s = context.read<AppState>();
+    var max = (filter.max ?? 50).clamp(5, 50).toDouble();
+    var age = filter.age;
+    var disc = filter.extra['discount'] == '1';
+    final done = await showModalBottomSheet<bool>(
+      context: context,
+      backgroundColor: Colors.white,
+      useSafeArea: true,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: BK.line))),
+            child: Row(children: [
+              Expanded(child: Text(s.t('تصفية النتائج', 'Filter results'), style: BK.t(BK.lg, w: FontWeight.w900))),
+              BoooCircle(size: 36, onTap: () => Navigator.pop(ctx), child: Text('✕', style: BK.t(BK.sm, w: FontWeight.w800))),
+            ]),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text.rich(TextSpan(style: BK.t(BK.sm, w: FontWeight.w800), children: [
+                TextSpan(text: '${s.t('السعر الأقصى:', 'Max price:')} '),
+                TextSpan(text: '${max.round()} ${s.t('د.ك', 'KWD')}'),
+              ])),
+              SliderTheme(
+                data: SliderTheme.of(ctx).copyWith(activeTrackColor: BK.ink, inactiveTrackColor: BK.line, thumbColor: BK.ink, overlayColor: BK.main.withValues(alpha: .5)),
+                child: Slider(value: max, min: 5, max: 50, divisions: 45, onChanged: (v) => set(() => max = v)),
+              ),
+              Row(children: [
+                Text('5 ${s.t('د.ك', 'KWD')}', style: BK.t(BK.xs, color: BK.mute)),
+                const Spacer(),
+                Text('25 ${s.t('د.ك', 'KWD')}', style: BK.t(BK.xs, color: BK.mute)),
+                const Spacer(),
+                Text('50 ${s.t('د.ك', 'KWD')}', style: BK.t(BK.xs, color: BK.mute)),
+              ]),
+              const SizedBox(height: 24),
+              Text(s.t('الفئة العمرية', 'Age group'), style: BK.t(BK.sm, w: FontWeight.w800)),
+              const SizedBox(height: 12),
+              GridView.count(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                crossAxisCount: 2,
+                mainAxisSpacing: 8,
+                crossAxisSpacing: 8,
+                childAspectRatio: 3.6,
+                children: [
+                  for (final a in [('', s.t('الكل', 'All')), ...SiteLists.ages.map((x) => (x.$1, '${x.$2} ${s.t('سنوات', 'years')}'))])
+                    GestureDetector(
+                      onTap: () => set(() => age = a.$1),
+                      child: Container(
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: age == a.$1 ? BK.main : Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: age == a.$1 ? BK.main : BK.line),
+                        ),
+                        child: Text(a.$2, style: BK.t(BK.xs, w: FontWeight.w800)),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 24),
+              GestureDetector(
+                onTap: () => set(() => disc = !disc),
+                child: Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: BK.line)),
+                  child: Row(children: [
+                    Expanded(child: Text(s.t('المنتجات المخفضة فقط 🏷️', 'Discounted products only 🏷️'), style: BK.t(BK.sm, w: FontWeight.w800))),
+                    Icon(disc ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded, color: BK.ink),
+                  ]),
+                ),
+              ),
+            ]),
+          ),
+          Container(
+            padding: EdgeInsets.fromLTRB(20, 16, 20, 16 + MediaQuery.of(ctx).padding.bottom),
+            decoration: const BoxDecoration(border: Border(top: BorderSide(color: BK.line))),
+            child: Row(children: [
+              Expanded(
+                child: GestureDetector(
+                  onTap: () => set(() {
+                    max = 50;
+                    age = '';
+                    disc = false;
+                  }),
+                  child: Container(
+                    height: 48,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: BK.line)),
+                    child: Text(s.t('إعادة ضبط', 'Reset'), style: BK.t(BK.sm)),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(child: BoooButton(onTap: () => Navigator.pop(ctx, true), child: Text(s.t('تطبيق', 'Apply')))),
+            ]),
+          ),
+        ]),
+      ),
+    );
+    if (done != true) return;
+    final f = filter.copy()
+      ..max = max >= 50 ? null : max
+      ..min = null
+      ..age = age;
+    if (disc) {
+      f.extra['discount'] = '1';
+    } else {
+      f.extra.remove('discount');
+    }
+    apply(f);
+  }
+
+  Future<void> boooSort(BuildContext context) async {
+    final s = context.read<AppState>();
+    final opts = [
+      ('', s.t('الترتيب: الأكثر صلة', 'Sort: most relevant')),
+      ('min_max', s.t('الأقل سعراً', 'Lowest price')),
+      ('max_min', s.t('الأعلى سعراً', 'Highest price')),
+      ('discount', s.t('الأكثر خصماً', 'Biggest discount')),
+    ];
+    final v = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.white,
+      useSafeArea: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (final o in opts)
+            GestureDetector(
+              onTap: () => Navigator.pop(ctx, o.$1),
+              child: Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                decoration: BoxDecoration(
+                  color: (sort ?? '') == o.$1 ? BK.main : Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: (sort ?? '') == o.$1 ? BK.main : BK.line, width: 1.5),
+                ),
+                child: Text(o.$2, style: BK.t(BK.sm, w: FontWeight.w800)),
+              ),
+            ),
+        ]),
+      ),
+    );
+    if (v != null && v != (sort ?? '')) {
+      sort = v.isEmpty ? null : v;
+      reset();
+    }
+  }
+
+  /// The website's collection page (partials/booo/collection.blade.php): search in the section,
+  /// the green filter button, sort, «N لعبة متوفرة» and the cards.
+  Widget _booo(BuildContext context, AppState s) {
+    final list = shown;
+    final sortName = switch (sort) {
+      'min_max' => s.t('الأقل سعراً', 'Lowest price'),
+      'max_min' => s.t('الأعلى سعراً', 'Highest price'),
+      'discount' => s.t('الأكثر خصماً', 'Biggest discount'),
+      _ => s.t('الترتيب: الأكثر صلة', 'Sort: most relevant'),
+    };
+    final n = SiteLists.total >= 0 ? SiteLists.total : list.length;
+    final w = MediaQuery.of(context).size.width;
+    return RefreshIndicator(
+      color: BK.ink,
+      onRefresh: reset,
+      child: CustomScrollView(controller: scroll, physics: const AlwaysScrollableScrollPhysics(), slivers: [
+        if (widget.header != null) SliverToBoxAdapter(child: widget.header!),
+        if (boooFiltered)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 12),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: GestureDetector(
+                  onTap: () {
+                    findCtl.clear();
+                    apply(ProductFilter()..extra = Map<String, String>.from(widget.initial?.extra ?? {})..cat = widget.initial?.cat ?? 0);
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                    decoration: BoxDecoration(color: BK.main, borderRadius: BorderRadius.circular(99)),
+                    child: Text(s.t('مسح الفلاتر ✕', 'Clear filters ✕'), style: BK.t(BK.xs, w: FontWeight.w800)),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        SliverToBoxAdapter(
+          child: Container(
+            margin: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+            padding: const EdgeInsets.all(12),
+            decoration: BK.box(),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              TextField(controller: findCtl, onChanged: find, style: BK.t(BK.sm), textInputAction: TextInputAction.search, decoration: boooInput(s.t('ابحث داخل هذا القسم...', 'Search in this section...'))),
+              const SizedBox(height: 12),
+              Row(children: [
+                GestureDetector(
+                  onTap: () => boooFilters(context),
+                  child: Container(
+                    height: 44,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    decoration: BoxDecoration(color: BK.main, borderRadius: BorderRadius.circular(16)),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      const Icon(Icons.tune_rounded, size: 18, color: BK.ink),
+                      const SizedBox(width: 6),
+                      Text(s.t('تصفية', 'Filter'), style: BK.t(BK.sm, w: FontWeight.w800)),
+                    ]),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () => boooSort(context),
+                    child: Container(
+                      height: 44,
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: BK.line, width: 1.5)),
+                      child: Row(children: [
+                        Expanded(child: Text(sortName, overflow: TextOverflow.ellipsis, style: BK.t(BK.sm))),
+                        const Icon(Icons.keyboard_arrow_down_rounded, color: BK.ink),
+                      ]),
+                    ),
+                  ),
+                ),
+              ]),
+            ]),
+          ),
+        ),
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: Text('$n ${s.t('لعبة متوفرة', 'toys available')}', style: BK.t(BK.sm, color: BK.mute)),
+          ),
+        ),
+        if (items.isEmpty && busy) const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator(color: BK.ink, strokeWidth: 2)))),
+        if (list.isEmpty && !busy)
+          SliverToBoxAdapter(
+            child: Container(
+              margin: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.all(40),
+              decoration: BK.box(),
+              child: Column(children: [
+                Text(s.t('لم نعثر على ألعاب مطابقة لبحثك', 'We found no toys matching your search'), textAlign: TextAlign.center, style: BK.t(BK.lg, w: FontWeight.w800)),
+                const SizedBox(height: 16),
+                BoooButton(
+                  onTap: () {
+                    findCtl.clear();
+                    apply(ProductFilter());
+                  },
+                  child: Text(s.t('عرض جميع الألعاب', 'Show all toys')),
+                ),
+              ]),
+            ),
+          ),
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          sliver: SliverGrid(
+            delegate: SliverChildBuilderDelegate((_, i) => BoooCard(list[i]), childCount: list.length),
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, crossAxisSpacing: 16, mainAxisSpacing: 16, mainAxisExtent: (w - 48) / 2 + 118),
+          ),
+        ),
+        SliverToBoxAdapter(child: busy && items.isNotEmpty ? const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator(color: BK.ink, strokeWidth: 2))) : const SizedBox(height: 24)),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     context.watch<BzApp>();
+    if (BK.live(context)) return _booo(context, s);
     final list = shown;
     if (items.isEmpty && busy) return const GridSkeleton();
     if (items.isEmpty && error != null) return ErrorRetry(error == 'x' ? s.t('تعذر التحميل', 'Could not load') : error!, reset);
@@ -589,9 +890,13 @@ class ProductsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
+    final booo = BK.live(context);
+    final name = title ?? (booo ? s.t('كل الألعاب', 'All toys') : s.t('كل المنتجات', 'All products'));
     return Scaffold(
-      appBar: BrandHeader(showBack: true, title: title ?? s.t('كل المنتجات', 'All products')),
+      backgroundColor: booo ? Colors.white : null,
+      appBar: booo ? null : BrandHeader(showBack: true, title: name),
       body: PagedProducts(
+        header: booo ? BoooPageHead(name) : null,
         sectionFilter: true,
         serverSale: type != 'new',
         initial: filter,

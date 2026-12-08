@@ -106,7 +106,7 @@ class ProductCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (BK.on(context)) return BoooCard(p);   // the Booo website's own card
+    if (BK.live(context)) return BoooCard(p);   // the Booo website's own card
     switch (look ?? ProductLook.card) {
       case 'overlay':
         return OverlayProductCard(p, badge: badge);
@@ -226,7 +226,7 @@ class ProductGrid extends StatelessWidget {
       physics: shrink ? const NeverScrollableScrollPhysics() : null,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       itemCount: products.length,
-      gridDelegate: BK.on(context)
+      gridDelegate: BK.live(context)
           ? SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, crossAxisSpacing: 16, mainAxisSpacing: 16, mainAxisExtent: (w - 48) / 2 + 118)
           : ProductLook.delegate(w),
       itemBuilder: (_, i) => Reveal(index: i % 6, child: ProductCard(products[i])),

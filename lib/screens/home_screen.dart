@@ -11,6 +11,8 @@ import '../api/models.dart';
 import '../app_config.dart';
 import '../config.dart';
 import '../fonts.dart';
+import '../booo/header.dart';
+import '../booo/kit.dart';
 import '../state/app_state.dart';
 import '../widgets/category_styles.dart';
 import '../widgets/common.dart';
@@ -432,6 +434,26 @@ class _HomeScreenState extends State<HomeScreen> {
     if (gifts.isNotEmpty) blocks.add(pad([_GiftBanner(gifts.first)]));
     if (footer != null) blocks.add(footer);
 
+    if (BK.live(context)) {
+      // the website: its white header stays on top, the page scrolls under it
+      return Scaffold(
+        backgroundColor: Colors.white,
+        body: Column(children: [
+          const BoooHeader(),
+          Expanded(
+            child: MediaQuery.removePadding(
+              context: context,
+              removeTop: true,
+              child: RefreshIndicator(
+                color: BK.ink,
+                onRefresh: load,
+                child: ListView(padding: const EdgeInsets.only(top: 16), physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()), children: blocks),
+              ),
+            ),
+          ),
+        ]),
+      );
+    }
     return Scaffold(
       backgroundColor: RD.softCream,
       body: RefreshIndicator(
@@ -1274,6 +1296,7 @@ class _TopBar extends StatelessWidget {
   const _TopBar();
   @override
   Widget build(BuildContext context) {
+    if (BK.live(context)) return const SizedBox(height: 0);   // the website's header sits above the page
     final s = context.watch<AppState>();
     final bz = context.watch<BzApp>();
     final count = context.watch<CartState>().count;

@@ -3,6 +3,7 @@
 // app's screens look exactly like the site. Used only when the store runs the Booo website (its
 // cart answers at /api/booo/cart); every other store keeps the app's own look.
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
 import '../api/models.dart';
@@ -25,8 +26,20 @@ class BK {
   /// The store runs the Booo website (known once its cart answered).
   static bool on(BuildContext context) => context.read<CartState>().site == true;
 
+  /// The same, inside build(): the widget is drawn again once the store is known.
+  static bool live(BuildContext context) => context.select<CartState, bool>((c) => c.site == true);
+
+  /// Cairo, the website's font (Arabic and English).
+  static final String? font = () {
+    try {
+      return GoogleFonts.cairo().fontFamily;
+    } catch (_) {
+      return null;
+    }
+  }();
+
   static TextStyle t(double size, {FontWeight w = FontWeight.w700, Color color = ink, double? height, TextDecoration? deco}) =>
-      TextStyle(fontSize: size, fontWeight: w, color: color, height: height, decoration: deco);
+      TextStyle(fontFamily: font, fontSize: size, fontWeight: w, color: color, height: height, decoration: deco);
 
   /// .booo-card
   static BoxDecoration box({Color color = white, double r = rCard, Color border = line}) =>
@@ -213,4 +226,44 @@ class BoooCircle extends StatelessWidget {
           child: child,
         ),
       );
+}
+
+
+/// The top of a website page: back circle and «الرئيسية › title», then the big title.
+class BoooPageHead extends StatelessWidget {
+  final String title;
+  final String crumb;
+  const BoooPageHead(this.title, {super.key, this.crumb = ''});
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    return SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            if (Navigator.of(context).canPop()) ...[
+              BoooCircle(size: 36, onTap: () => Navigator.of(context).maybePop(), child: Text(s.ar ? '›' : '‹', style: BK.t(18, w: FontWeight.w900))),
+              const SizedBox(width: 10),
+            ],
+            Expanded(
+              child: Text.rich(
+                TextSpan(style: BK.t(BK.sm, color: BK.mute), children: [
+                  TextSpan(text: s.t('الرئيسية', 'Home')),
+                  if (crumb.isNotEmpty) TextSpan(text: '  ›  $crumb'),
+                  const TextSpan(text: '  ›  '),
+                  TextSpan(text: title, style: BK.t(BK.sm)),
+                ]),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ]),
+          const SizedBox(height: 12),
+          Text(title, style: BK.t(BK.x2, w: FontWeight.w900)),
+        ]),
+      ),
+    );
+  }
 }

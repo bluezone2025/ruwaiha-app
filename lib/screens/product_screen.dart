@@ -730,7 +730,7 @@ class _ProductScreenState extends State<ProductScreen> {
       );
     }
     syncPieces();
-    if (BK.on(context)) return _booo(context, prod, s);
+    if (BK.live(context)) return _booo(context, prod, s);
     final gallery = prod.gallery.isEmpty ? [''] : prod.gallery;
     final fav = s.signedIn && wish.has(prod.id);
     final notes = prod.notes(s.ar);

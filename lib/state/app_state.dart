@@ -118,6 +118,18 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Saves the customer's name, phone and email (the website's «بياناتي الشخصية»).
+  Future<void> saveProfile(Map<String, String> fields) async {
+    final r = await api.post('/profile/update', body: fields);
+    final u = dig(r, ['data', 'user']) ?? dig(r, ['data']);
+    if (u is Map && u['id'] != null) {
+      user = Map<String, dynamic>.from(u);
+    } else {
+      user = {...?user, ...fields};
+    }
+    notifyListeners();
+  }
+
   /// Apple asks for a way to delete the account from inside the app.
   Future<void> deleteAccount() async {
     await api.delete('/delete/user');
