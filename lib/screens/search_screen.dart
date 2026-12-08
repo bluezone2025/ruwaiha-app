@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../api/api_client.dart';
 import '../api/models.dart';
+import '../booo/kit.dart';
 import '../main.dart';
 import '../state/app_state.dart';
 import '../widgets/common.dart';
@@ -60,6 +61,25 @@ class _SearchScreenState extends State<SearchScreen> {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
+    if (BK.live(context)) {
+      // the Booo website's search is its collection page with the words typed
+      return Scaffold(
+        backgroundColor: Colors.white,
+        body: PagedProducts(
+          focus: true,
+          header: BoooPageHead(s.t('البحث', 'Search')),
+          fetch: (page, per, sort, f) async {
+            final r = await ApiClient.instance.get('/products', query: {'page': page, 'per_page': per, 'price_sort': sort, ...f.query()});
+            SiteLists.seen(r);
+            return productsFrom(r, [
+              ['data', 'products'],
+              ['data', 'data'],
+              ['data'],
+            ]);
+          },
+        ),
+      );
+    }
     return Scaffold(
       appBar: BrandHeader(title: s.t('بحث', 'Search'), showBack: Navigator.of(context).canPop()),
       body: Column(children: [

@@ -109,7 +109,10 @@ class PagedProducts extends StatefulWidget {
 
   /// Filter the list opens with (a home banner can open "under 10 KD" or one brand).
   final ProductFilter? initial;
-  const PagedProducts({super.key, required this.fetch, this.header, this.sectionFilter = false, this.serverSale = false, this.initial});
+
+  /// The website's search page: the search field is opened with the keyboard.
+  final bool focus;
+  const PagedProducts({super.key, required this.fetch, this.header, this.sectionFilter = false, this.serverSale = false, this.initial, this.focus = false});
   @override
   State<PagedProducts> createState() => _PagedProductsState();
 }
@@ -739,7 +742,14 @@ class _PagedProductsState extends State<PagedProducts> {
             padding: const EdgeInsets.all(12),
             decoration: BK.box(),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              TextField(controller: findCtl, onChanged: find, style: BK.t(BK.sm), textInputAction: TextInputAction.search, decoration: boooInput(s.t('ابحث داخل هذا القسم...', 'Search in this section...'))),
+              TextField(
+                controller: findCtl,
+                onChanged: find,
+                autofocus: widget.focus,
+                style: BK.t(BK.sm),
+                textInputAction: TextInputAction.search,
+                decoration: boooInput(widget.focus ? s.t('ابحث عن ألعاب، ماركات، أعمار...', 'Search toys, brands, ages...') : s.t('ابحث داخل هذا القسم...', 'Search in this section...')),
+              ),
               const SizedBox(height: 12),
               Row(children: [
                 GestureDetector(
