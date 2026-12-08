@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../api/api_client.dart';
 import '../api/models.dart';
@@ -11,6 +12,23 @@ import '../widgets/common.dart';
 import '../widgets/effects.dart';
 import '../widgets/product_styles.dart';
 import 'cart_screen.dart';
+
+/// The product page texts from App Studio («product»: a line under the price such as same-day
+/// delivery, the description title, the suggestions title), copied from the website by the import.
+String _pt(String k, bool ar) {
+  final g = BzApp.instance.group('product');
+  final a = '${g['${k}_ar'] ?? ''}'.trim(), e = '${g['${k}_en'] ?? ''}'.trim();
+  final t = ar ? (a.isNotEmpty ? a : e) : (e.isNotEmpty ? e : a);
+  return t == 'null' ? '' : t;
+}
+
+String _raw(Product p, String k) {
+  final v = '${p.raw[k] ?? ''}'.trim();
+  return v == 'null' ? '' : v;
+}
+
+/// Most pieces of one product in one order (Booo «booo_max_per_order»), 0 = no limit.
+int _maxPer(Product p) => asInt(p.raw['booo_max_per_order']);
 
 class ProductScreen extends StatefulWidget {
   final int productId;
@@ -81,6 +99,23 @@ class _ProductScreenState extends State<ProductScreen> {
       if (mounted) toast(context, s.t('تعذر الإضافة، حاول مرة أخرى', 'Could not add, try again'), error: true);
     }
     if (mounted) setState(() => adding = false);
+  }
+
+  /// The website's detail table: SKU, age group, section.
+  List<MapEntry<String, String>> _specs(Product prod, AppState s) {
+    if (_pt('about', s.ar).isEmpty && _pt('note', s.ar).isEmpty) return const [];   // only for designs copied from such a site
+    final age = _raw(prod, s.ar ? 'booo_age_label_ar' : 'booo_age_label_en');
+    return [
+      if (_raw(prod, 'sku').isNotEmpty) MapEntry(s.t('رمز المنتج', 'SKU'), _raw(prod, 'sku')),
+      if (age.isNotEmpty) MapEntry(s.t('الفئة العمرية', 'Age group'), age),
+      if (prod.categoryTitle(s.ar).isNotEmpty) MapEntry(s.t('الفئة', 'Category'), prod.categoryTitle(s.ar)),
+    ];
+  }
+
+  /// The store's WhatsApp number (footer settings in App Studio) when the design shows it on product pages.
+  String _whatsapp() {
+    if (BzApp.instance.group('product')['whatsapp'] != true) return '';
+    return '${BzApp.instance.group('footer')['whatsapp'] ?? ''}'.replaceAll(RegExp(r'[^0-9]'), '');
   }
 
   void openViewer(List<String> gallery, int index) {
@@ -203,6 +238,15 @@ class _ProductScreenState extends State<ProductScreen> {
                 offset: 18,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [
+                    if (_raw(prod, s.ar ? 'booo_age_label_ar' : 'booo_age_label_en').isNotEmpty || _raw(prod, 'booo_age_label_ar').isNotEmpty) ...[
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(color: const TokColor('accent', 0xFFC8A367).withValues(alpha: .35), borderRadius: BorderRadius.circular(20)),
+                        child: Text(_raw(prod, s.ar ? 'booo_age_label_ar' : 'booo_age_label_en').isNotEmpty ? _raw(prod, s.ar ? 'booo_age_label_ar' : 'booo_age_label_en') : _raw(prod, 'booo_age_label_ar'),
+                            textDirection: TextDirection.ltr, style: const TextStyle(color: RColors.ink, fontWeight: FontWeight.w700, fontSize: 11.5)),
+                      ),
+                      const SizedBox(width: 6),
+                    ],
                     if (prod.categoryTitle(s.ar).isNotEmpty)
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -216,6 +260,33 @@ class _ProductScreenState extends State<ProductScreen> {
                   Text(prod.title(s.ar), style: TX.display.copyWith(color: RColors.ink)),
                   const SizedBox(height: 10),
                   PriceText(prod, size: 21),
+                  if (_raw(prod, 'sku').isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text('${s.t('رمز المنتج', 'SKU')}: ${_raw(prod, 'sku')}', style: const TextStyle(color: RColors.muted, fontSize: 12)),
+                  ],
+                  if (prod.inStock && prod.quantity > 0 && prod.quantity <= 3) ...[
+                    const SizedBox(height: 10),
+                    Row(children: [
+                      const Icon(Icons.local_fire_department_rounded, size: 18, color: RColors.sale),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(s.t('متبقٍ ${prod.quantity} ${prod.quantity == 1 ? 'قطعة' : 'قطع'} فقط، اطلبه الآن قبل نفاده', 'Only ${prod.quantity} left, order it now'),
+                            style: const TextStyle(color: RColors.sale, fontWeight: FontWeight.w600, fontSize: 12.5)),
+                      ),
+                    ]),
+                  ],
+                  if (_pt('note', s.ar).isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      decoration: BoxDecoration(color: RColors.sandSoft, borderRadius: BorderRadius.circular(14), border: Border.all(color: RColors.line)),
+                      child: Row(children: [
+                        const Icon(Icons.local_shipping_outlined, size: 20, color: RColors.brown),
+                        const SizedBox(width: 10),
+                        Expanded(child: Text(_pt('note', s.ar), style: const TextStyle(color: RColors.ink, fontWeight: FontWeight.w600, fontSize: 12.5))),
+                      ]),
+                    ),
+                  ],
                   if (colors.isNotEmpty) ...[
                     const SizedBox(height: 22),
                     _Label(s.t('اللون', 'Colour')),
@@ -246,9 +317,27 @@ class _ProductScreenState extends State<ProductScreen> {
                   ],
                   if (prod.details(s.ar).isNotEmpty) ...[
                     const SizedBox(height: 24),
-                    _Label(s.t('الوصف', 'Description')),
+                    _Label(_pt('about', s.ar).isNotEmpty ? _pt('about', s.ar) : s.t('الوصف', 'Description')),
                     const SizedBox(height: 8),
                     Text(prod.details(s.ar), style: TX.body.copyWith(color: RColors.text)),
+                  ],
+                  if (_specs(prod, s).isNotEmpty) ...[
+                    const SizedBox(height: 20),
+                    Container(
+                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: RColors.line)),
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      child: Column(children: [
+                        for (final (i, r) in _specs(prod, s).indexed)
+                          Container(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            decoration: BoxDecoration(border: i == _specs(prod, s).length - 1 ? null : const Border(bottom: BorderSide(color: RColors.line))),
+                            child: Row(children: [
+                              Expanded(child: Text(r.key, style: const TextStyle(color: RColors.muted, fontSize: 13))),
+                              Text(r.value, style: const TextStyle(fontWeight: FontWeight.w700, color: RColors.ink, fontSize: 13)),
+                            ]),
+                          ),
+                      ]),
+                    ),
                   ],
                   if (notes.isNotEmpty) ...[
                     const SizedBox(height: 24),
@@ -279,14 +368,25 @@ class _ProductScreenState extends State<ProductScreen> {
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-              child: Text(s.t('قد يعجبك أيضاً', 'You may also like'), style: TX.section.copyWith(color: RColors.ink)),
+              child: Text(_pt('related', s.ar).isNotEmpty ? _pt('related', s.ar) : s.t('قد يعجبك أيضاً', 'You may also like'), style: TX.section.copyWith(color: RColors.ink)),
             ),
           ),
           SliverToBoxAdapter(child: ProductStrip(related.take(10).toList())),
         ],
         const SliverToBoxAdapter(child: SizedBox(height: 120)),
       ]),
-      bottomNavigationBar: prod.inStock
+      bottomNavigationBar: !prod.inStock && _pt('note', s.ar).isNotEmpty
+          ? SafeArea(
+              child: Container(
+                margin: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                height: 54,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: RColors.sandSoft, borderRadius: BorderRadius.circular(16), border: Border.all(color: RColors.line)),
+                child: Text(prod.comingSoon ? s.t('هذا المنتج قريباً', 'Coming soon') : s.t('نفدت الكمية', 'Sold out'),
+                    style: const TextStyle(color: RColors.ink, fontWeight: FontWeight.w700, fontSize: 14)),
+              ),
+            )
+          : prod.inStock
           ? Container(
               decoration: const BoxDecoration(
                 color: Colors.white,
@@ -299,7 +399,7 @@ class _ProductScreenState extends State<ProductScreen> {
                     QtyStepper(
                       value: qty,
                       onMinus: qty > 1 ? () => setState(() => qty--) : null,
-                      onPlus: qty < prod.quantity ? () => setState(() => qty++) : null,
+                      onPlus: qty < prod.quantity && (_maxPer(prod) <= 0 || qty < _maxPer(prod)) ? () => setState(() => qty++) : null,
                     ),
                     const SizedBox(width: 10),
                     Expanded(
@@ -309,11 +409,30 @@ class _ProductScreenState extends State<ProductScreen> {
                         icon: adding
                             ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                             : const Icon(Icons.shopping_bag_outlined, size: 20),
-                        label: Text(s.t('أضف للسلة', 'Add to bag')),
+                        label: Text(_pt('about', s.ar).isNotEmpty || _pt('note', s.ar).isNotEmpty
+                            ? '${s.t('أضف للسلة', 'Add to bag')} • ${money(prod.finalPrice * qty, s.ar)}'
+                            : s.t('أضف للسلة', 'Add to bag')),
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    Tooltip(
+                    if (_whatsapp().isNotEmpty) ...[
+                      const SizedBox(width: 8),
+                      Tooltip(
+                        message: s.t('اسأل عن المنتج على واتساب', 'Ask on WhatsApp'),
+                        child: Material(
+                          color: const Color(0xFF25D366),
+                          borderRadius: BorderRadius.circular(16),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(16),
+                            onTap: () => launchUrl(
+                                Uri.parse('https://wa.me/${_whatsapp()}?text=${Uri.encodeComponent('${prod.title(s.ar)}\n${AppConfig.siteUrl}/${prod.id}/product')}'),
+                                mode: LaunchMode.externalApplication),
+                            child: const SizedBox(width: 54, height: 54, child: Icon(Icons.chat_rounded, size: 22, color: Colors.white)),
+                          ),
+                        ),
+                      ),
+                    ],
+                    if (_whatsapp().isEmpty) const SizedBox(width: 8),
+                    if (_whatsapp().isEmpty) Tooltip(
                       message: s.t('اشترِ الآن', 'Buy now'),
                       child: Material(
                         color: RColors.dark,
