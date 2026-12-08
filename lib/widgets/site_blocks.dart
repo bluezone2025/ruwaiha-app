@@ -10,6 +10,7 @@ import '../api/models.dart';
 import '../app_config.dart';
 import '../config.dart';
 import '../screens/cart_screen.dart';
+import '../screens/categories_screen.dart';
 import '../screens/category_products_screen.dart';
 import '../screens/product_screen.dart';
 import '../screens/products_screen.dart';
@@ -91,6 +92,9 @@ void openSiteLink(BuildContext context, String type, String value, {String title
         return;
       }
       break;
+    case 'categories':
+      nav.push(MaterialPageRoute(builder: (_) => const CategoriesScreen(back: true)));
+      return;
     case 'query':
       // one of the website's own lists (e.g. tag=best, audience=girls, section=2)
       final q = ProductFilter.parse(v);
