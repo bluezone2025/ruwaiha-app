@@ -93,7 +93,7 @@ class HomeFooter extends StatelessWidget {
       return Container(
         margin: const EdgeInsets.only(top: 10),
         padding: const EdgeInsets.fromLTRB(22, 26, 22, 24),
-        decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: Color(0xFFECECEC)))),
+        decoration: BoxDecoration(color: _bg(f) ?? Colors.white, border: const Border(top: BorderSide(color: Color(0xFFECECEC)))),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           bz.logo.isNotEmpty ? SizedBox(height: 56, width: 170, child: Align(alignment: AlignmentDirectional.centerStart, child: NetImage(bz.logo, fit: BoxFit.contain))) : logoOrName(RColors.ink),
           if (about.isNotEmpty) ...[
@@ -188,7 +188,7 @@ class HomeFooter extends StatelessWidget {
       return Container(
         margin: const EdgeInsets.only(top: 6),
         padding: const EdgeInsets.fromLTRB(24, 30, 24, 26),
-        decoration: BoxDecoration(color: RColors.brownDark, borderRadius: BorderRadius.vertical(top: Radius.circular(Tokens.r(30)))),
+        decoration: BoxDecoration(color: _bg(f) ?? RColors.brownDark, borderRadius: BorderRadius.vertical(top: Radius.circular(Tokens.r(30)))),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           logoOrName(Colors.white, plate: true),
           if (about.isNotEmpty) ...[
@@ -226,4 +226,11 @@ class HomeFooter extends StatelessWidget {
       ]),
     );
   }
+}
+
+/// The footer colour copied from the website (App Studio footer "bg"), if set.
+Color? _bg(Map<String, dynamic> f) {
+  final v = '${f['bg'] ?? ''}'.replaceAll('#', '').trim();
+  if (!RegExp(r'^[0-9a-fA-F]{6}$').hasMatch(v)) return null;
+  return Color(int.parse('FF$v', radix: 16));
 }

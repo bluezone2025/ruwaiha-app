@@ -19,6 +19,7 @@ import '../widgets/footer.dart';
 import '../widgets/product_styles.dart';
 import '../widgets/site_blocks.dart';
 import 'cart_screen.dart';
+import 'categories_screen.dart';
 import 'category_products_screen.dart';
 import 'product_screen.dart';
 import 'products_screen.dart';
@@ -69,6 +70,14 @@ bool _isGifts(Category c) => _ar(c).contains('هدايا') || _ar(c).contains('�
 String? _catTitle(BzApp bz, bool ar) {
   final g = bz.group('categories');
   final a = '${g['title_ar'] ?? ''}'.trim(), e = '${g['title_en'] ?? ''}'.trim();
+  final t = ar ? (a.isNotEmpty ? a : e) : (e.isNotEmpty ? e : a);
+  return t.isEmpty || t == 'null' ? null : t;
+}
+
+/// Another text of the sections block (e.g. the line under its title), if set.
+String? _catText(BzApp bz, String key, bool ar) {
+  final g = bz.group('categories');
+  final a = '${g['${key}_ar'] ?? ''}'.trim(), e = '${g['${key}_en'] ?? ''}'.trim();
   final t = ar ? (a.isNotEmpty ? a : e) : (e.isNotEmpty ? e : a);
   return t.isEmpty || t == 'null' ? null : t;
 }
@@ -194,8 +203,9 @@ class _HomeScreenState extends State<HomeScreen> {
         );
     final blocks = <Widget>[];
     Widget? footer;
-    for (final b in bz.home) {
-      if (b['on'] == false) continue;
+    final on = bz.home.where((b) => b['on'] != false).toList();
+    for (int bi = 0; bi < on.length; bi++) {
+      final b = on[bi];
       switch ('${b['type']}') {
         case 'hero': {
           final h = bz.hero;
@@ -216,10 +226,26 @@ class _HomeScreenState extends State<HomeScreen> {
               blocks.add(LightHero(slides: heroSlides, cfg: h));
               blocks.add(const SizedBox(height: 4));
               break;
+            case 'cover':
+              blocks.add(_CoverHero(slides: heroSlides, cfg: h));
+              break;
             default:
               blocks.add(_Hero(items: hero));
           }
-          blocks.add(const SizedBox(height: 28));
+          // a moving text bar sits right under a full-picture top, like on the website
+          final next = bi + 1 < on.length ? '${on[bi + 1]['type']}' : '';
+          if (!(bz.heroStyle == 'cover' && next == 'marquee')) blocks.add(const SizedBox(height: 28));
+          break;
+        }
+        case 'marquee': {
+          final m = bz.group('marquee');
+          final items = marqueeItems(s.ar);
+          if (items.isNotEmpty) blocks.add(Padding(padding: const EdgeInsets.only(bottom: 28), child: MarqueeBar(items: items, cfg: m)));
+          break;
+        }
+        case 'banners': {
+          final items = bannerItems();
+          if (items.isNotEmpty) blocks.add(Padding(padding: const EdgeInsets.only(bottom: 28), child: ImageBanners(items: items, cfg: bz.group('banners'))));
           break;
         }
         case 'categories': {
@@ -255,7 +281,14 @@ class _HomeScreenState extends State<HomeScreen> {
           }
           if (body != null) {
             blocks.add(pad([
-              Reveal(child: _Head(_catTitle(bz, s.ar) ?? s.t('تسوّق حسب المجموعة', 'Shop by collection'))),
+              Reveal(
+                child: _Head(
+                  _catTitle(bz, s.ar) ?? s.t('تسوّق حسب المجموعة', 'Shop by collection'),
+                  sub: _catText(bz, 'sub', s.ar),
+                  link: bz.group('categories')['all'] == true ? s.t('عرض كل الأقسام', 'All sections') : null,
+                  onLink: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CategoriesScreen())),
+                ),
+              ),
               const SizedBox(height: 16),
               Reveal(index: 1, child: body),
             ]));
@@ -266,6 +299,7 @@ class _HomeScreenState extends State<HomeScreen> {
           if (arrivals.isNotEmpty) {
             blocks.add(pad([
               _Head(sec('new_title') ?? s.t('وصل حديثاً', 'New arrivals'),
+                  tag: sec('new_tag'),
                   link: slider ? s.t('عرض الكل', 'View all') : s.t('مشاهدة المزيد', 'See more'), onLink: () => _openAll(context)),
               const SizedBox(height: 12),
               rowOf(arrivals, badge: s.t('جديد', 'New')),
@@ -280,6 +314,7 @@ class _HomeScreenState extends State<HomeScreen> {
             blocks.add(pad([
               _Head(
                 sec('best_title') ?? s.t('مختارات $brand', '$brand selections'),
+                tag: sec('best_tag'),
                 sub: sec('best_title') != null ? null : s.t('توليفات استثنائية صُممت لأصحاب الذوق الرفيع', 'Exceptional blends for refined taste'),
                 link: s.t('عرض الكل', 'View all'),
                 onLink: () => _openAll(context),
@@ -296,7 +331,7 @@ class _HomeScreenState extends State<HomeScreen> {
         case 'more_products':
           if (extra.isNotEmpty) {
             blocks.add(pad([
-              _Head(sec('more_title') ?? s.t('اكتشف المزيد', 'Discover more'), link: s.t('عرض الكل', 'View all'), onLink: () => _openAll(context), strongLink: true),
+              _Head(sec('more_title') ?? s.t('اكتشف المزيد', 'Discover more'), tag: sec('more_tag'), link: s.t('عرض الكل', 'View all'), onLink: () => _openAll(context), strongLink: true),
               const SizedBox(height: 12),
               rowOf(extra),
             ]));
@@ -740,11 +775,14 @@ class _MonogramPainter extends CustomPainter {
 
 class _Head extends StatelessWidget {
   final String title;
+
+  /// A small line over the title (e.g. "وصل حديثاً" over "اختياراتنا لك"), copied from the website.
+  final String? tag;
   final String? sub;
   final String? link;
   final VoidCallback? onLink;
   final bool strongLink;
-  const _Head(this.title, {this.sub, this.link, this.onLink, this.strongLink = false});
+  const _Head(this.title, {this.tag, this.sub, this.link, this.onLink, this.strongLink = false});
   @override
   Widget build(BuildContext context) {
     final ar = context.watch<AppState>().ar;
@@ -753,6 +791,10 @@ class _Head extends StatelessWidget {
       return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            if (tag != null) ...[
+              Text(tag!, style: rf(11.5, weight: FontWeight.w500, color: RD.stone500)),
+              const SizedBox(height: 3),
+            ],
             Text(title, style: rf(19, weight: FontWeight.w800)),
             const SizedBox(height: 5),
             Container(width: 46, height: 4, decoration: BoxDecoration(color: RD.gold, borderRadius: BorderRadius.circular(4))),
@@ -772,6 +814,10 @@ class _Head extends StatelessWidget {
     return Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (tag != null) ...[
+            Text(tag!, style: rf(11.5, weight: FontWeight.w500, color: RD.stone500)),
+            const SizedBox(height: 3),
+          ],
           Text(title, style: rf(TX.section.fontSize!, weight: TX.section.fontWeight!)),
           if (sub != null) ...[
             const SizedBox(height: 2),
@@ -1350,6 +1396,155 @@ class _BannerHeroState extends State<_BannerHero> {
             ]),
         ],
         const SizedBox(height: 20),
+      ]),
+    );
+  }
+}
+
+/// Cover: the website's full-picture top slider, as wide and tall as on the phone site, with the
+/// search, logo and bag on top and each slide's own title, line and button (App Studio "غلاف بصور").
+/// Slides come from the studio ("hero" banners copied from the site), else the store's slider pictures.
+class _CoverHero extends StatefulWidget {
+  final List<Slide> slides;
+  final Map<String, dynamic> cfg;
+  const _CoverHero({required this.slides, required this.cfg});
+  @override
+  State<_CoverHero> createState() => _CoverHeroState();
+}
+
+class _CoverHeroState extends State<_CoverHero> {
+  final ctrl = PageController();
+  Timer? timer;
+  int i = 0, key = -1;
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    ctrl.dispose();
+    super.dispose();
+  }
+
+  void _start(int n) {
+    final secs = _num(widget.cfg['autoplay'], 5).round();
+    final k = n * 100 + secs;
+    if (k == key) return;
+    key = k;
+    timer?.cancel();
+    if (secs <= 0 || n < 2) return;
+    timer = Timer.periodic(Duration(seconds: secs), (_) {
+      if (!mounted || !ctrl.hasClients) return;
+      ctrl.animateToPage((i + 1) % n, duration: const Duration(milliseconds: 600), curve: Curves.easeOutCubic);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final size = MediaQuery.of(context).size;
+    final top = MediaQuery.of(context).padding.top;
+    final ratio = _heroH(widget.cfg, 1.2, 1.5, 1.75);
+    final h = math.min(size.width * ratio, size.height * .82);
+    final dim = _num(widget.cfg['overlay'], .35).clamp(0.0, .85).toDouble();
+    final promos = promosFor('hero').where((p) => p.image.isNotEmpty).toList();
+    final api = [...widget.slides]..sort((a, b) => ('${a.raw['display_device']}' == 'mobile' ? 0 : 1).compareTo('${b.raw['display_device']}' == 'mobile' ? 0 : 1));
+    final n = promos.isNotEmpty ? promos.length : api.length;
+    _start(n);
+    if (i >= n && n > 0) i = 0;
+
+    Widget slide(int k) {
+      String img, title, sub, btn;
+      Color btnBg = RD.pill, btnFg = RD.burgundy;
+      VoidCallback go;
+      if (promos.isNotEmpty) {
+        final p = promos[k];
+        img = p.image;
+        title = p.text('title', s.ar);
+        sub = p.text('sub', s.ar);
+        btn = p.text('btn', s.ar);
+        if (hexColor(p.m['btn_bg']) != null) btnBg = p.btnBg;
+        if (hexColor(p.m['btn_fg']) != null) btnFg = p.btnFg;
+        go = () => openSiteLink(context, p.linkType, p.linkValue, title: title);
+      } else {
+        final sl = api[k];
+        img = sl.isVideo && sl.poster.isNotEmpty ? sl.poster : sl.image;
+        title = sl.title(s.ar);
+        sub = '';
+        btn = '';
+        go = () => _openSlide(context, sl);
+      }
+      final words = title.isNotEmpty || sub.isNotEmpty || btn.isNotEmpty;
+      return Pressable(
+        onTap: go,
+        child: Stack(fit: StackFit.expand, children: [
+          NetImage(img),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.bottomCenter,
+                end: Alignment.topCenter,
+                colors: words
+                    ? [Colors.black.withValues(alpha: math.min(.85, dim + .2)), Colors.black.withValues(alpha: dim * .25), Colors.black.withValues(alpha: .25)]
+                    : [Colors.transparent, Colors.transparent, Colors.black.withValues(alpha: .25)],
+                stops: const [0, .55, 1],
+              ),
+            ),
+          ),
+          if (words)
+            PositionedDirectional(
+              start: 22,
+              end: 22,
+              bottom: n > 1 ? 44 : 30,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                if (title.isNotEmpty) Text(title, maxLines: 3, overflow: TextOverflow.ellipsis, style: rf(26, weight: TX.medium, color: Colors.white, height: 1.3)),
+                if (sub.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: rf(14, weight: FontWeight.w300, color: const Color(0xE6FFFFFF), height: 1.6)),
+                ],
+                if (btn.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
+                    decoration: BoxDecoration(color: btnBg, borderRadius: BorderRadius.circular(Tokens.r(12))),
+                    child: Text('$btn ${s.ar ? '←' : '→'}', style: rf(14, weight: TX.medium, color: btnFg)),
+                  ),
+                ],
+              ]),
+            ),
+        ]),
+      );
+    }
+
+    return SizedBox(
+      height: h,
+      child: Stack(children: [
+        Positioned.fill(
+          child: n == 0
+              ? const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: RadialGradient(center: Alignment(0.5, -0.4), radius: 1.25, colors: [TokColor.heroLight, TokColor.hero, TokColor.heroDeep], stops: [0, .5, 1]),
+                  ),
+                )
+              : PageView.builder(controller: ctrl, itemCount: n, onPageChanged: (v) => setState(() => i = v), itemBuilder: (_, k) => slide(k)),
+        ),
+        Positioned(top: top + 6, left: 0, right: 0, child: const _TopBar()),
+        if (n > 1)
+          Positioned(
+            bottom: 16,
+            left: 0,
+            right: 0,
+            child: IgnorePointer(
+              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                for (int k = 0; k < n; k++)
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 250),
+                    margin: const EdgeInsets.symmetric(horizontal: 3),
+                    width: k == i ? 18 : 6,
+                    height: 6,
+                    decoration: BoxDecoration(color: k == i ? Colors.white : const Color(0x77FFFFFF), borderRadius: BorderRadius.circular(3)),
+                  ),
+              ]),
+            ),
+          ),
       ]),
     );
   }
