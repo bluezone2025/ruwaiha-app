@@ -30,11 +30,17 @@ class ProductFilter {
   /// Products whose field [attrKey] equals [attrVal] (e.g. booo_audience = girls, from a home tile).
   String attrKey = '', attrVal = '';
 
+  /// The website's own list (e.g. tag=best, audience=girls, section=2), sent to the store as it is.
+  Map<String, String> extra = {};
+
+  /// Age group like the website's filter (0-3, 3-5, 5-7, 7+).
+  String age = '';
+
   /// Filters applied to the loaded products only (the store cannot do them).
   bool get local => brand > 0 || attrKey.isNotEmpty;
 
   bool get priced => min != null || max != null;
-  int get count => (priced ? 1 : 0) + (sale ? 1 : 0) + (stock ? 1 : 0) + (cat > 0 ? 1 : 0);
+  int get count => (priced ? 1 : 0) + (sale ? 1 : 0) + (stock ? 1 : 0) + (cat > 0 ? 1 : 0) + (age.isNotEmpty ? 1 : 0);
   bool get active => count > 0;
 
   ProductFilter copy() => ProductFilter()
@@ -45,20 +51,44 @@ class ProductFilter {
     ..cat = cat
     ..brand = brand
     ..attrKey = attrKey
-    ..attrVal = attrVal;
+    ..attrVal = attrVal
+    ..extra = Map<String, String>.from(extra)
+    ..age = age;
 
   /// Query parameters the store understands.
   Map<String, dynamic> query() => {
         if (min != null) 'min_price': min!.floor(),
         if (max != null) 'max_price': max!.ceil(),
         if (brand > 0) 'brand_id': brand,
+        ...extra,
+        if (age.isNotEmpty) 'age': age,
       };
+
+  /// "a=1&b=2" -> {a: 1, b: 2} (a website list from App Studio).
+  static Map<String, String> parse(String q) {
+    final out = <String, String>{};
+    for (final part in q.split('&')) {
+      final i = part.indexOf('=');
+      if (i > 0 && i < part.length - 1) out[part.substring(0, i).trim()] = part.substring(i + 1).trim();
+    }
+    return out;
+  }
 }
 
 /// Filter choices from App Studio ("الفلاتر"): style sheet | chips | bar | off, and which filters show.
 class FilterLook {
   static String get style => BzApp.instance.opt('filters', 'style', BzApp.instance.active ? 'sheet' : 'off');
   static bool on(String k) => BzApp.instance.group('filters')[k] != false;
+}
+
+/// The store understands the website's own lists (age groups, deals first...): seen in its answers.
+class SiteLists {
+  static bool on = false;
+  static void seen(dynamic r) {
+    if (r is Map && r['filters'] is Map && '${(r['filters'] as Map)['site_filters']}' == '1') on = true;
+  }
+
+  static const ages = [('0-3', '0 - 3'), ('3-5', '3 - 5'), ('5-7', '5 - 7'), ('7+', '7+')];
 }
 
 /// Endless product grid with sort and filters (used by "all products" and the sections).
@@ -144,7 +174,8 @@ class _PagedProductsState extends State<PagedProducts> {
     try {
       var rounds = 0;
       do {
-        final got = await widget.fetch(page + 1, per, sort, filter);
+        final f = sort == 'discount' ? (filter.copy()..extra['sort'] = 'discount') : filter;
+        final got = await widget.fetch(page + 1, per, sort == 'discount' ? null : sort, f);
         if (g != gen) return;
         page++;
         final known = items.map((e) => e.id).toSet();
@@ -186,6 +217,8 @@ class _PagedProductsState extends State<PagedProducts> {
         return s.t('السعر: من الأقل', 'Price: low to high');
       case 'max_min':
         return s.t('السعر: من الأعلى', 'Price: high to low');
+      case 'discount':
+        return s.t('الأكثر خصماً', 'Biggest discount');
       default:
         return s.t('ترتيب', 'Sort');
     }
@@ -199,6 +232,7 @@ class _PagedProductsState extends State<PagedProducts> {
       ('', s.t('الأحدث', 'Newest'), Icons.schedule_rounded),
       ('min_max', s.t('السعر: من الأقل إلى الأعلى', 'Price: low to high'), Icons.trending_up_rounded),
       ('max_min', s.t('السعر: من الأعلى إلى الأقل', 'Price: high to low'), Icons.trending_down_rounded),
+      if (SiteLists.on) ('discount', s.t('الأكثر خصماً', 'Biggest discount'), Icons.local_offer_outlined),
     ];
     final v = await showModalBottomSheet<String>(
       context: context,
@@ -300,6 +334,16 @@ class _PagedProductsState extends State<PagedProducts> {
                 value: f.stock,
                 onChanged: (v) => setSheet(() => f.stock = v),
               ),
+            if (only == null && SiteLists.on && items.any((p) => '${p.raw['booo_age'] ?? ''}'.isNotEmpty)) ...[
+              const SizedBox(height: 8),
+              Text(s.t('الفئة العمرية', 'Age group'), style: rf(14, weight: FontWeight.w500)),
+              const SizedBox(height: 10),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                _Chip(label: s.t('الكل', 'All'), on: f.age.isEmpty, onTap: () => setSheet(() => f.age = '')),
+                for (final a in SiteLists.ages)
+                  _Chip(label: s.t('${a.$2} سنوات', '${a.$2} years'), on: f.age == a.$1, onTap: () => setSheet(() => f.age = a.$1)),
+              ]),
+            ],
             if ((only == null || only == 'cats') && cats.isNotEmpty) ...[
               const SizedBox(height: 8),
               Text(s.t('القسم', 'Section'), style: rf(14, weight: FontWeight.w500)),
@@ -315,7 +359,7 @@ class _PagedProductsState extends State<PagedProducts> {
                 child: OutlinedButton(
                   style: lineButton(),
                   onPressed: () {
-                    final clear = ProductFilter();
+                    final clear = ProductFilter()..extra = Map<String, String>.from(filter.extra);
                     if (only == 'price') {
                       clear
                         ..sale = filter.sale
@@ -552,7 +596,7 @@ class ProductsScreen extends StatelessWidget {
         serverSale: type != 'new',
         initial: filter,
         fetch: (page, per, sort, f) async {
-          if (f.cat > 0) {
+          if (f.cat > 0 && !SiteLists.on) {
             final r = await ApiClient.instance.get('/category/${f.cat}', query: {'page': page, 'per_page': per, 'price_sort': sort, ...f.query()});
             return productsFrom(r, [
               ['data', 'all_products'],
@@ -560,7 +604,9 @@ class ProductsScreen extends StatelessWidget {
             ]);
           }
           final kind = f.sale && type != 'new' ? 'sale' : type;
-          final r = await ApiClient.instance.get('/products', query: {'page': page, 'per_page': per, 'price_sort': sort, 'type': kind, ...f.query()});
+          final r = await ApiClient.instance.get('/products',
+              query: {'page': page, 'per_page': per, 'price_sort': sort, 'type': kind, if (f.cat > 0) 'category_id': f.cat, ...f.query()});
+          SiteLists.seen(r);
           return productsFrom(r, [
             ['data', 'products'],
             ['data', 'data'],
