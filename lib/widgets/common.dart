@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../api/api_client.dart';
 import '../api/models.dart';
+import '../booo/kit.dart';
 import '../app_config.dart';
 import '../config.dart';
 import '../fonts.dart';
@@ -105,6 +106,7 @@ class ProductCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (BK.on(context)) return BoooCard(p);   // the Booo website's own card
     switch (look ?? ProductLook.card) {
       case 'overlay':
         return OverlayProductCard(p, badge: badge);
@@ -224,7 +226,9 @@ class ProductGrid extends StatelessWidget {
       physics: shrink ? const NeverScrollableScrollPhysics() : null,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       itemCount: products.length,
-      gridDelegate: ProductLook.delegate(w),
+      gridDelegate: BK.on(context)
+          ? SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, crossAxisSpacing: 16, mainAxisSpacing: 16, mainAxisExtent: (w - 48) / 2 + 118)
+          : ProductLook.delegate(w),
       itemBuilder: (_, i) => Reveal(index: i % 6, child: ProductCard(products[i])),
     );
   }
@@ -244,7 +248,10 @@ Future<void> quickAdd(BuildContext context, Product p) async {
       toast(context, msg.isNotEmpty ? msg : s.t('تمت الإضافة إلى السلة', 'Added to cart'), icon: Icons.shopping_bag_outlined);
     }
   } on ApiException catch (e) {
-    if (context.mounted) toast(context, e.message, error: true);
+    if (!context.mounted) return;
+    toast(context, e.message, error: true);
+    // the Booo website opens the product when it needs a choice (colour, size...)
+    if (BK.on(context) && e.status == 422) Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProductScreen(productId: p.id, preview: p)));
   } catch (_) {
     if (context.mounted) toast(context, s.t('تعذر الإضافة، حاول مرة أخرى', 'Could not add, try again'), error: true);
   }
