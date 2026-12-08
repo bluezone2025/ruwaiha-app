@@ -977,13 +977,17 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         _chip(asInt(pc['wrap_id']) > 0 ? '🎀 ${pc['wrap'] ?? ''}' : s.t('بدون تغليف', 'No wrapping'), asInt(pc['wrap_id']) > 0 ? BK.main : Colors.white),
                         if (pc['gift'] == true) _chip('💌 ${s.t('هدية', 'Gift')}', BK.pink),
                       ]),
-                      if (pc['gift'] == true && '${pc['msg'] ?? ''}'.isNotEmpty) ...[
+                      if (pc['gift'] == true && ('${pc['msg'] ?? ''}'.isNotEmpty || '${pc['img'] ?? ''}'.startsWith('http'))) ...[
                         const SizedBox(height: 6),
                         Container(
                           width: double.infinity,
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                           decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: BK.line)),
-                          child: Text('“${pc['msg']}”', style: BK.t(BK.xs, w: FontWeight.w600, height: 1.6)),
+                          child: Row(children: [
+                            Expanded(child: Text('${pc['msg'] ?? ''}'.isNotEmpty ? '“${pc['msg']}”' : s.t('بدون نص', 'No text'), style: BK.t(BK.xs, w: FontWeight.w600, height: 1.6))),
+                            if ('${pc['img'] ?? ''}'.startsWith('http'))
+                              ClipRRect(borderRadius: BorderRadius.circular(8), child: SizedBox(width: 40, height: 40, child: NetImage('${pc['img']}'))),
+                          ]),
                         ),
                       ],
                     ]),
