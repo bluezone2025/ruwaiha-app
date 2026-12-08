@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../api/api_client.dart';
 import '../api/models.dart';
 import '../booo/kit.dart';
+import '../booo/pages.dart';
 import '../config.dart';
 import '../main.dart';
 import '../state/app_state.dart';
@@ -803,8 +804,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         ),
         const SizedBox(height: 14),
         Wrap(alignment: WrapAlignment.center, spacing: 16, children: [
-          for (final l in [s.t('سياسة الخصوصية', 'Privacy policy'), s.t('الشروط والأحكام', 'Terms'), s.t('سياسة التوصيل', 'Delivery policy')])
-            Text(l, style: BK.t(BK.xs, color: BK.mute, deco: TextDecoration.underline)),
+          for (final l in [('privacy', s.t('سياسة الخصوصية', 'Privacy policy')), ('terms', s.t('الشروط والأحكام', 'Terms')), ('delivery', s.t('سياسة التوصيل', 'Delivery policy'))])
+            GestureDetector(
+              onTap: () async {
+                final pages = await BoooPages.load(s.lang);
+                final p = pages.where((x) => x['slug'] == l.$1).toList();
+                if (p.isNotEmpty && mounted) Navigator.of(this.context).push(MaterialPageRoute(builder: (_) => BoooPageScreen(p.first)));
+              },
+              child: Text(l.$2, style: BK.t(BK.xs, color: BK.mute, deco: TextDecoration.underline)),
+            ),
         ]),
       ]),
     );
