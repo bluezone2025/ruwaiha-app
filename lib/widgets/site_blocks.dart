@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -568,5 +569,173 @@ class _LightHeroState extends State<LightHero> {
         ],
       ]),
     );
+  }
+}
+
+// ---------------------------------------------------------------- moving text bar
+
+/// The website's moving text bar (e.g. "أفضل المنتجات ◆ روائح مبتكرة ◆ ..."), App Studio "marquee".
+List<String> marqueeItems(bool ar) {
+  final g = BzApp.instance.group('marquee');
+  List<String> read(dynamic v) {
+    final l = v is List ? v.map((x) => '$x') : '${v ?? ''}'.split('\n');
+    return l.map((x) => x.trim()).where((x) => x.isNotEmpty && x != 'null').toList();
+  }
+
+  final a = read(g['items_ar']), e = read(g['items_en']);
+  return ar ? (a.isNotEmpty ? a : e) : (e.isNotEmpty ? e : a);
+}
+
+class MarqueeBar extends StatefulWidget {
+  final List<String> items;
+  final Map<String, dynamic> cfg;
+  const MarqueeBar({super.key, required this.items, required this.cfg});
+  @override
+  State<MarqueeBar> createState() => _MarqueeBarState();
+}
+
+class _MarqueeBarState extends State<MarqueeBar> with SingleTickerProviderStateMixin {
+  final ctrl = ScrollController();
+  late final Ticker ticker;
+  Duration last = Duration.zero;
+
+  @override
+  void initState() {
+    super.initState();
+    ticker = createTicker((now) {
+      final dt = (now - last).inMicroseconds / 1e6;
+      last = now;
+      if (!ctrl.hasClients || dt <= 0 || dt > .5) return;
+      final speed = (widget.cfg['speed'] is num) ? (widget.cfg['speed'] as num).toDouble() : 38.0;
+      ctrl.jumpTo(ctrl.offset + speed.clamp(10, 120) * dt);
+    });
+    if (Motion.level != 'none') ticker.start();
+  }
+
+  @override
+  void dispose() {
+    ticker.dispose();
+    ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = hexColor(widget.cfg['bg']) ?? RColors.ink;
+    final fg = hexColor(widget.cfg['fg']) ?? Colors.white;
+    final items = widget.items;
+    return Container(
+      height: 44,
+      color: bg,
+      child: ListView.builder(
+        controller: ctrl,
+        scrollDirection: Axis.horizontal,
+        physics: const NeverScrollableScrollPhysics(),
+        itemBuilder: (_, k) => Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Text(items[k % items.length], style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: fg)),
+              const SizedBox(width: 28),
+              Text('◆', style: TextStyle(fontSize: 9, color: fg.withValues(alpha: .7))),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------- picture banners
+
+/// Picture banners copied from the website (pictures with their own words drawn in them), App Studio "banners".
+List<Map<String, dynamic>> bannerItems() {
+  final l = BzApp.instance.group('banners')['items'];
+  if (l is! List) return const [];
+  return l.whereType<Map>().map((x) => Map<String, dynamic>.from(x)).where((m) => '${m['image'] ?? ''}'.trim().startsWith('https://')).toList();
+}
+
+/// One picture, or pictures that turn by themselves, each opening its link.
+class ImageBanners extends StatefulWidget {
+  final List<Map<String, dynamic>> items;
+  final Map<String, dynamic> cfg;
+  const ImageBanners({super.key, required this.items, required this.cfg});
+  @override
+  State<ImageBanners> createState() => _ImageBannersState();
+}
+
+class _ImageBannersState extends State<ImageBanners> {
+  final ctrl = PageController(viewportFraction: .9);
+  Timer? timer;
+  int i = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _start();
+  }
+
+  @override
+  void didUpdateWidget(covariant ImageBanners old) {
+    super.didUpdateWidget(old);
+    if (old.items.length != widget.items.length) _start();
+  }
+
+  void _start() {
+    timer?.cancel();
+    final n = widget.items.length;
+    if (n < 2) return;
+    timer = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (!mounted || !ctrl.hasClients) return;
+      ctrl.animateToPage((i + 1) % n, duration: const Duration(milliseconds: 500), curve: Curves.easeOutCubic);
+    });
+  }
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final items = widget.items;
+    final r = widget.cfg['ratio'];
+    final ratio = (r is num ? r.toDouble() : (double.tryParse('$r') ?? 1.6)).clamp(.5, 3.0).toDouble();
+    if (i >= items.length) i = 0;
+    Widget card(Map<String, dynamic> m) => Pressable(
+          onTap: () => openSiteLink(context, '${m['link_type'] ?? 'all'}', '${m['link_value'] ?? ''}'),
+          child: ClipRRect(borderRadius: BorderRadius.circular(Tokens.r(18)), child: NetImage('${m['image']}'.trim())),
+        );
+    return LayoutBuilder(builder: (_, box) {
+      if (items.length == 1) {
+        final w = box.maxWidth - 40;
+        return Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: SizedBox(width: w, height: w / ratio, child: card(items.first)));
+      }
+      final w = box.maxWidth * .9 - 12;
+      return Column(children: [
+        SizedBox(
+          height: w / ratio,
+          child: PageView.builder(
+            controller: ctrl,
+            itemCount: items.length,
+            onPageChanged: (v) => setState(() => i = v),
+            itemBuilder: (_, k) => Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: card(items[k])),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          for (int k = 0; k < items.length; k++)
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 250),
+              margin: const EdgeInsets.symmetric(horizontal: 3),
+              width: k == i ? 18 : 6,
+              height: 6,
+              decoration: BoxDecoration(color: k == i ? RColors.ink : const Color(0xFFD6D3D1), borderRadius: BorderRadius.circular(3)),
+            ),
+        ]),
+      ]);
+    });
   }
 }
