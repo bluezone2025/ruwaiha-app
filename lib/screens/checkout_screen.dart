@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api/api_client.dart';
 import '../api/models.dart';
+import '../booo/kit.dart';
 import '../config.dart';
 import '../main.dart';
 import '../state/app_state.dart';
