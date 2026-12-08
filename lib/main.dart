@@ -261,11 +261,12 @@ class _ShellState extends State<Shell> {
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     // Tabs: 0 home, 1 collection (sections), 2 favourites, 3 account. Search opens from the home header.
+    context.watch<BzApp>();   // the tab names can come from the design (App Studio nav collection_ar)
     final pages = const [HomeScreen(), CategoriesScreen(), WishlistScreen(), AccountScreen()];
     // Home first: on the right in Arabic, on the left in English.
     final items = [
       (0, Icons.home_outlined, Icons.home_rounded, s.t('الرئيسية', 'Home')),
-      (1, Icons.inventory_2_outlined, Icons.inventory_2, s.t('المجموعة', 'Collection')),
+      (1, Icons.inventory_2_outlined, Icons.inventory_2, collectionLabel(s.ar)),
       (2, Icons.favorite_border, Icons.favorite, s.t('المفضلة', 'Favourites')),
       (3, Icons.person_outline, Icons.person, s.t('حسابي', 'Account')),
     ];

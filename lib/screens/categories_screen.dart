@@ -11,6 +11,15 @@ import '../widgets/category_styles.dart';
 import '../widgets/common.dart';
 import '../widgets/effects.dart';
 
+/// Name of the sections tab and page: from App Studio (nav collection_ar / _en, e.g. «الفئات» like the
+/// website), else «المجموعة».
+String collectionLabel(bool ar) {
+  final g = BzApp.instance.group('nav');
+  final a = '${g['collection_ar'] ?? ''}'.trim(), e = '${g['collection_en'] ?? ''}'.trim();
+  final t = ar ? (a.isNotEmpty ? a : e) : (e.isNotEmpty ? e : a);
+  return t.isEmpty || t == 'null' ? (ar ? 'المجموعة' : 'Collection') : t;
+}
+
 class CategoriesScreen extends StatefulWidget {
   /// Opened from a link (not the tab): shows a back arrow.
   final bool back;
@@ -64,7 +73,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     final s = context.watch<AppState>();
     context.watch<BzApp>();
     return Scaffold(
-      appBar: BrandHeader(showBack: widget.back, title: s.t('الأقسام', 'Sections')),
+      appBar: BrandHeader(showBack: widget.back, title: '${BzApp.instance.group('nav')['collection_ar'] ?? ''}'.trim().isNotEmpty ? collectionLabel(s.ar) : s.t('الأقسام', 'Sections')),
       body: loading
           ? const GridSkeleton()
           : error != null

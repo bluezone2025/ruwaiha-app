@@ -150,7 +150,7 @@ class _HomeScreenState extends State<HomeScreen> {
       }
       // the rows that follow the website's lists (e.g. «الأكثر مبيعاً» = tag=best)
       final got = <String, List<Product>>{};
-      for (final k in const ['new', 'best', 'more']) {
+      for (final k in const ['new', 'best', 'more', 'row1', 'row2', 'row3']) {
         final q = '${BzApp.instance.group('sections')['${k}_query'] ?? ''}'.trim();
         if (q.isEmpty || q == 'null') continue;
         try {
@@ -366,6 +366,21 @@ class _HomeScreenState extends State<HomeScreen> {
             ]));
           }
           break;
+        case 'row_1':
+        case 'row_2':
+        case 'row_3': {
+          // more rows of the website's own lists (e.g. «هدايا هلا فبراير» = section=2)
+          final k = 'row${'${b['type']}'.substring(4)}';
+          final items = lists[k] ?? const <Product>[];
+          if (items.isNotEmpty) {
+            blocks.add(pad([
+              _Head(sec('${k}_title') ?? s.t('منتجات مختارة', 'Picked for you'), tag: sec('${k}_tag'), link: s.t('عرض الكل', 'View all'), onLink: () => _openList(context, k, sec('${k}_title')), strongLink: true),
+              const SizedBox(height: 12),
+              rowOf(items),
+            ]));
+          }
+          break;
+        }
         case 'footer':
           footer = const HomeFooter();
           break;
