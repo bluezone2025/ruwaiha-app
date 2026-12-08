@@ -157,6 +157,9 @@ class CartState extends ChangeNotifier {
   /// null until known, then true / false.
   bool? site;
 
+  /// The same, for code that has no BuildContext (form fields of the sign in pages).
+  static bool siteKnown = false;
+
   /// Wrapping of all pieces (site carts) and the store's wrapping list.
   double wrapFee = 0;
   List<Map<String, dynamic>> wraps = [];
@@ -182,6 +185,7 @@ class CartState extends ChangeNotifier {
     try {
       final r = await api.get('/booo/cart');
       site = true;
+      siteKnown = true;
       items = asList(dig(r, ['data', 'items'])).map(_line).toList();
       subtotal = asDouble(dig(r, ['data', 'subtotal']));
       wrapFee = asDouble(dig(r, ['data', 'wrap_fee']));
@@ -214,16 +218,17 @@ class CartState extends ChangeNotifier {
   /// Returns the store's message (e.g. "added to cart"); throws ApiException when refused (stock, colour...).
   /// [variantId] is the chosen option (e.g. a colour) and [pieces] the wrapping / gift card of each piece
   /// (site carts only).
-  Future<String> add(int productId, {int quantity = 1, int? colorId, int? variantId, List<Map<String, dynamic>>? pieces}) async {
+  Future<String> add(int productId, {int quantity = 1, int? colorId, int? variantId, List<Map<String, dynamic>>? pieces, Map<int, (List<int>, String)>? images}) async {
     if (site != false) {
       try {
-        final r = await api.post('/booo/cart/add', body: {
+        final body = {
           'product_id': productId,
           'quantity': quantity,
           if (colorId != null) 'color': colorId,
           if (variantId != null) 'variant_id': variantId,
           if (pieces != null && pieces.isNotEmpty) 'items': pieces,
-        });
+        };
+        final r = images != null && images.isNotEmpty ? await api.postForm('/booo/cart/add', formFields(body), pieceFiles(images)) : await api.post('/booo/cart/add', body: body);
         site = true;
         await refresh();
         return '${r is Map ? r['message'] ?? '' : ''}';
@@ -242,10 +247,36 @@ class CartState extends ChangeNotifier {
   }
 
   /// Saves the wrapping and gift card of each piece of one line (site carts).
-  Future<void> savePieces(int cartId, List<Map<String, dynamic>> pieces) async {
-    await api.post('/booo/cart/$cartId/pieces', body: {'items': pieces});
+  Future<void> savePieces(int cartId, List<Map<String, dynamic>> pieces, {Map<int, (List<int>, String)>? images}) async {
+    if (images != null && images.isNotEmpty) {
+      await api.postForm('/booo/cart/$cartId/pieces', formFields({'items': pieces}), pieceFiles(images));
+    } else {
+      await api.post('/booo/cart/$cartId/pieces', body: {'items': pieces});
+    }
     await refresh();
   }
+
+  /// {items: [{wrap_id: 1}]} -> {items[0][wrap_id]: 1}, as a form sends it.
+  static Map<String, String> formFields(Map<String, dynamic> body) {
+    final out = <String, String>{};
+    void walk(String key, dynamic v) {
+      if (v is Map) {
+        v.forEach((k, x) => walk(key.isEmpty ? '$k' : '$key[$k]', x));
+      } else if (v is List) {
+        for (int i = 0; i < v.length; i++) {
+          walk('$key[$i]', v[i]);
+        }
+      } else if (v != null) {
+        out[key] = '$v';
+      }
+    }
+
+    walk('', body);
+    return out;
+  }
+
+  /// The gift card picture of each piece, as items[i][gift_image].
+  static Map<String, (List<int>, String)> pieceFiles(Map<int, (List<int>, String)> images) => {for (final e in images.entries) 'items[${e.key}][gift_image]': e.value};
 
   Future<void> change(int cartId, bool plus) async {
     await api.post('/cart/update', body: {'cart_id': cartId, 'operation': plus ? 'plus' : 'minus'});

@@ -70,6 +70,18 @@ class ApiClient {
     return _handle(res);
   }
 
+  /// A form with files (e.g. a gift card picture): [fields] as flat names like items[0][wrap_id],
+  /// [files] as name -> (bytes, file name).
+  Future<dynamic> postForm(String path, Map<String, String> fields, Map<String, (List<int>, String)> files) async {
+    _simCache.clear();
+    final req = http.MultipartRequest('POST', _uri(path))
+      ..headers.addAll(_headers())
+      ..fields.addAll(fields);
+    files.forEach((k, f) => req.files.add(http.MultipartFile.fromBytes(k, f.$1, filename: f.$2)));
+    final res = await http.Response.fromStream(await req.send().timeout(const Duration(seconds: 60)));
+    return _handle(res);
+  }
+
   /// [asGuest] sends the request as the device (no account), e.g. to empty the guest bag after signing in.
   Future<dynamic> delete(String path, {bool asGuest = false}) async {
     _simCache.clear();

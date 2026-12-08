@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
+import '../booo/invoice.dart';
+import '../booo/kit.dart';
 import '../api/api_client.dart';
 import '../config.dart';
 import '../state/app_state.dart';
@@ -136,6 +138,8 @@ class OrderDoneScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
+    // the Booo website shows the order's invoice right after it is placed
+    if (BK.live(context)) return BoooInvoiceScreen(orderId: orderId, done: true, failed: failed);
     final ok = !failed;
     return Scaffold(
       body: SafeArea(

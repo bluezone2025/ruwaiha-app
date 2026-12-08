@@ -79,5 +79,9 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>لاختيار صورة تُطبع مع بطاقة الإهداء</string>
+	<key>NSCameraUsageDescription</key>
+	<string>لالتقاط صورة تُطبع مع بطاقة الإهداء</string>
 </dict>
 </plist>

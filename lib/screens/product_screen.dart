@@ -1,4 +1,7 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -66,6 +69,18 @@ class _ProductScreenState extends State<ProductScreen> {
   final List<bool> gifts = [];
   final List<TextEditingController> msgs = [];
 
+  /// The picture printed with each piece's gift card (optional): bytes and file name.
+  final List<(List<int>, String)?> gImgs = [];
+
+  Future<void> pickGiftImage(int i) async {
+    try {
+      final f = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1600, imageQuality: 82);
+      if (f == null || !mounted) return;
+      final bytes = await f.readAsBytes();
+      if (mounted && i < gImgs.length) setState(() => gImgs[i] = (bytes, f.name.isEmpty ? 'gift.jpg' : f.name));
+    } catch (_) {}
+  }
+
   Map<String, dynamic>? get variant {
     if (options.isEmpty || picked.length < options.length) return null;
     final want = picked.values.toSet();
@@ -93,11 +108,13 @@ class _ProductScreenState extends State<ProductScreen> {
       wrapIds.add(0);
       gifts.add(false);
       msgs.add(TextEditingController());
+      gImgs.add(null);
     }
     while (wrapIds.length > qty) {
       wrapIds.removeLast();
       gifts.removeLast();
       msgs.removeLast().dispose();
+      gImgs.removeLast();
     }
   }
 
@@ -161,7 +178,8 @@ class _ProductScreenState extends State<ProductScreen> {
     setState(() => adding = true);
     try {
       final from = CartFx.rectOf(galleryKey.currentContext);
-      await context.read<CartState>().add(prod.id, quantity: qty, colorId: colorId, variantId: variant == null ? null : asInt(variant!['id']), pieces: pieces);
+      final images = {for (int i = 0; i < qty; i++) if (gifts[i] && gImgs[i] != null) i: gImgs[i]!};
+      await context.read<CartState>().add(prod.id, quantity: qty, colorId: colorId, variantId: variant == null ? null : asInt(variant!['id']), pieces: pieces, images: images);
       if (!mounted) return;
       if (thenCart) {
         Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CartScreen()));
@@ -658,6 +676,38 @@ class _ProductScreenState extends State<ProductScreen> {
                   style: BK.t(BK.sm),
                   decoration: boooInput(s.t('اكتب الرسالة التي ستُطبع على بطاقة الإهداء…', 'The words printed on the gift card…')),
                 ),
+                const SizedBox(height: 4),
+                gImgs[i] == null
+                    ? GestureDetector(
+                        onTap: () => pickGiftImage(i),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: BK.line, width: 1.5)),
+                          child: Row(children: [
+                            const Icon(Icons.add_photo_alternate_outlined, size: 19, color: BK.ink),
+                            const SizedBox(width: 8),
+                            Expanded(child: Text(s.t('أضف صورة تُطبع مع البطاقة (اختياري)', 'Add a picture printed with the card (optional)'), style: BK.t(BK.xs, w: FontWeight.w800))),
+                          ]),
+                        ),
+                      )
+                    : Row(children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: Image.memory(gImgs[i]!.$1 is Uint8List ? gImgs[i]!.$1 as Uint8List : Uint8List.fromList(gImgs[i]!.$1), width: 52, height: 52, fit: BoxFit.cover),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(child: Text(s.t('صورة مطبوعة مرفقة مع البطاقة', 'A printed picture with the card'), style: BK.t(BK.xs, w: FontWeight.w800))),
+                        GestureDetector(
+                          onTap: () => setState(() => gImgs[i] = null),
+                          child: Container(
+                            width: 28,
+                            height: 28,
+                            alignment: Alignment.center,
+                            decoration: const BoxDecoration(color: BK.main, shape: BoxShape.circle),
+                            child: Text('✕', style: BK.t(BK.xs, w: FontWeight.w900)),
+                          ),
+                        ),
+                      ]),
               ],
             ]),
           ),

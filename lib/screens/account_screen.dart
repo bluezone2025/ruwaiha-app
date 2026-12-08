@@ -7,7 +7,10 @@ import 'package:url_launcher/url_launcher.dart';
 import '../api/api_client.dart';
 import '../api/models.dart';
 import '../app_config.dart';
+import '../booo/addresses.dart';
+import '../booo/invoice.dart';
 import '../booo/kit.dart';
+import '../booo/pages.dart';
 import '../config.dart';
 import '../fonts.dart';
 import '../main.dart';
@@ -76,6 +79,7 @@ class AccountScreen extends StatelessWidget {
               ),
               item(Icons.person_outline_rounded, s.t('بياناتي الشخصية', 'My details'), () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BoooProfileScreen()))),
               item(Icons.inventory_2_outlined, s.t('طلباتي', 'My orders'), () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OrdersScreen()))),
+              item(Icons.location_on_outlined, s.t('العناوين المحفوظة', 'Saved addresses'), () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BoooAddressesScreen()))),
               item(Icons.favorite_border_rounded, s.t('المفضلة', 'Wishlist'), () => Shell.goTab(context, 2)),
               item(Icons.logout_rounded, s.t('تسجيل الخروج', 'Sign out'), () async {
                 await s.logout();
@@ -94,10 +98,22 @@ class AccountScreen extends StatelessWidget {
           child: Column(children: [
             item(Icons.language_rounded, s.ar ? 'English' : 'العربية', () => s.setLang(s.ar ? 'en' : 'ar')),
             item(Icons.support_agent_rounded, s.t('تواصل معنا', 'Contact us'), () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ContactScreen()))),
-            item(Icons.info_outline_rounded, s.t('من نحن', 'About us'), () => openInfo(context, 'about', s.t('من نحن', 'About us'))),
-            item(Icons.privacy_tip_outlined, s.t('سياسة الخصوصية', 'Privacy policy'), () => openInfo(context, 'privacy_policy', s.t('سياسة الخصوصية', 'Privacy policy'))),
-            item(Icons.description_outlined, s.t('الشروط والأحكام', 'Terms'), () => openInfo(context, 'terms', s.t('الشروط والأحكام', 'Terms'))),
-            item(Icons.local_shipping_outlined, s.t('سياسة الاستبدال والاسترجاع', 'Returns & refunds'), () => openInfo(context, 'returns', s.t('سياسة الاستبدال والاسترجاع', 'Returns & refunds'))),
+            // the store's own pages (privacy, terms, delivery...) as the website shows them
+            BoooPageLinks(
+              row: (icon, t, onTap) => GestureDetector(
+                onTap: onTap,
+                child: Container(
+                  margin: const EdgeInsets.only(bottom: 6),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  child: Row(children: [
+                    SizedBox(width: 19, child: Text(icon, style: const TextStyle(fontSize: 15))),
+                    const SizedBox(width: 10),
+                    Expanded(child: Text(t, style: BK.t(BK.sm, w: FontWeight.w800))),
+                    Icon(s.ar ? Icons.chevron_left_rounded : Icons.chevron_right_rounded, size: 18, color: BK.mute),
+                  ]),
+                ),
+              ),
+            ),
             if (s.signedIn) item(Icons.person_remove_outlined, s.t('حذف الحساب', 'Delete account'), () => confirmDelete(context)),
           ]),
         ),
@@ -678,6 +694,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
+    if (BK.live(context)) return BoooInvoiceScreen(orderId: widget.orderId);
     final o = order;
     return Scaffold(
       appBar: BrandHeader(showBack: true, title: '${s.t('طلب رقم', 'Order')} #${widget.orderId}'),
