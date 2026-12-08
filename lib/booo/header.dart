@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../api/api_client.dart';
 import '../api/models.dart';
 import '../app_config.dart';
+import '../config.dart';
 import '../main.dart';
 import '../screens/account_screen.dart';
 import '../screens/auth_screens.dart';
