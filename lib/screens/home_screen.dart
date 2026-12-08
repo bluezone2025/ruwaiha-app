@@ -442,7 +442,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (BK.live(context)) {
       // the website: its white header stays on top, the page scrolls under it
       return Scaffold(
-        backgroundColor: Colors.white,
+        backgroundColor: BK.bg,
         body: Column(children: [
           const BoooHeader(),
           Expanded(

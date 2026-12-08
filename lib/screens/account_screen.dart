@@ -32,7 +32,7 @@ class AccountScreen extends StatelessWidget {
           child: Container(
             margin: const EdgeInsets.only(bottom: 6),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            decoration: BoxDecoration(color: on ? BK.main : Colors.white, borderRadius: BorderRadius.circular(12)),
+            decoration: BoxDecoration(color: on ? BK.main : Colors.white, borderRadius: BorderRadius.circular(BK.r(12))),
             child: Row(children: [
               Icon(icon, size: 19, color: BK.ink),
               const SizedBox(width: 10),
@@ -42,7 +42,7 @@ class AccountScreen extends StatelessWidget {
           ),
         );
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: BK.bg,
       appBar: BrandHeader(title: s.t('حسابي', 'My account')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         Container(
@@ -65,7 +65,7 @@ class AccountScreen extends StatelessWidget {
                     width: 48,
                     height: 48,
                     alignment: Alignment.center,
-                    decoration: BoxDecoration(color: BK.main, borderRadius: BorderRadius.circular(16)),
+                    decoration: BoxDecoration(color: BK.main, borderRadius: BorderRadius.circular(BK.r(16))),
                     child: Text(name.isNotEmpty ? name.characters.first : '؟', style: BK.t(BK.lg, w: FontWeight.w900)),
                   ),
                   const SizedBox(width: 12),
@@ -508,7 +508,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => OrderDetailScreen(orderId: asInt(o['id'])))),
       child: Container(
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: BK.line)),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(BK.r(16)), border: Border.all(color: BK.line)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, runSpacing: 6, children: [
             Text('#${o['id']}', style: BK.t(BK.base, w: FontWeight.w900)),
@@ -537,7 +537,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                     height: 48,
                     margin: const EdgeInsetsDirectional.only(end: 8),
                     clipBehavior: Clip.antiAlias,
-                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: BK.line)),
+                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(BK.r(12)), border: Border.all(color: BK.line)),
                     child: NetImage(p),
                   ),
               ]),
@@ -556,7 +556,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                decoration: BoxDecoration(color: BK.main, borderRadius: BorderRadius.circular(12)),
+                decoration: BoxDecoration(color: BK.main, borderRadius: BorderRadius.circular(BK.r(12))),
                 child: Text('📄 ${s.t('عرض الطلب', 'View order')}', style: BK.t(BK.xs, w: FontWeight.w800)),
               ),
             ]),
@@ -571,7 +571,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
     final s = context.watch<AppState>();
     if (BK.live(context)) {
       return Scaffold(
-        backgroundColor: Colors.white,
+        backgroundColor: BK.bg,
         appBar: BrandHeader(showBack: true, title: s.t('سجل طلباتي', 'My orders')),
         body: loading
             ? const Center(child: CircularProgressIndicator(color: BK.ink, strokeWidth: 2))
@@ -779,7 +779,7 @@ class _BoooProfileScreenState extends State<BoooProfileScreen> {
     final s = context.watch<AppState>();
     Widget label(String t) => Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(t, style: BK.t(BK.xs, color: BK.mute, w: FontWeight.w800)));
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: BK.bg,
       appBar: BrandHeader(showBack: true, title: s.t('بياناتي الشخصية', 'My details')),
       body: Form(
         key: form,

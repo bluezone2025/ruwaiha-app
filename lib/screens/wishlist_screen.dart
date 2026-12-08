@@ -6,6 +6,7 @@ import '../config.dart';
 import '../main.dart';
 import '../state/app_state.dart';
 import '../widgets/common.dart';
+import '../widgets/effects.dart';
 import 'auth_screens.dart';
 
 class WishlistScreen extends StatelessWidget {
@@ -47,7 +48,7 @@ class WishlistScreen extends StatelessWidget {
     final w = MediaQuery.of(context).size.width;
     final empty = !s.signedIn || items.isEmpty;
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: BK.bg,
       appBar: const BrandHeader(),
       body: RefreshIndicator(
         color: BK.ink,
@@ -97,8 +98,8 @@ class WishlistScreen extends StatelessWidget {
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: items.length,
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, crossAxisSpacing: 16, mainAxisSpacing: 16, mainAxisExtent: (w - 48) / 2 + 118),
-              itemBuilder: (_, i) => BoooCard(items[i]),
+              gridDelegate: BK.grid(w),
+              itemBuilder: (_, i) => Reveal(index: i % 6, child: ProductCard(items[i])),
             ),
         ]),
       ),

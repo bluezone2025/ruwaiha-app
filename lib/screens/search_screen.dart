@@ -64,7 +64,7 @@ class _SearchScreenState extends State<SearchScreen> {
     if (BK.live(context)) {
       // the Booo website's search is its collection page with the words typed
       return Scaffold(
-        backgroundColor: Colors.white,
+        backgroundColor: BK.bg,
         body: PagedProducts(
           focus: true,
           header: BoooPageHead(s.t('البحث', 'Search')),

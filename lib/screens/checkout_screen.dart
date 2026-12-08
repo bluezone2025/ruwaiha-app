@@ -545,7 +545,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           icon: const Icon(Icons.keyboard_arrow_down_rounded, color: BK.ink),
           style: BK.t(BK.sm),
           dropdownColor: Colors.white,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(BK.r(14)),
           decoration: boooInput(hint),
           hint: Text(hint, style: BK.t(BK.sm, color: BK.mute, w: FontWeight.w600)),
           items: items,
@@ -677,7 +677,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 180),
             height: 46,
-            decoration: BoxDecoration(color: on ? (g ? BK.yellow : BK.main) : Colors.white, borderRadius: BorderRadius.circular(14)),
+            decoration: BoxDecoration(color: on ? (g ? BK.yellow : BK.main) : Colors.white, borderRadius: BorderRadius.circular(BK.r(14))),
             child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
               Icon(icon, size: 18, color: on ? BK.ink : BK.mute),
               const SizedBox(width: 8),
@@ -708,7 +708,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               for (final m in marks)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(6), border: Border.all(color: BK.line)),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(BK.r(6)), border: Border.all(color: BK.line)),
                   child: Text(m, style: BK.t(10, w: FontWeight.w900)),
                 ),
             ]),
@@ -738,9 +738,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               height: 44,
               child: Material(
                 color: BK.main,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(BK.r(16)),
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(BK.r(16)),
                   onTap: applyCoupon,
                   child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Center(child: Text(s.t('تطبيق', 'Apply'), style: BK.t(BK.xs, w: FontWeight.w800)))),
                 ),
@@ -772,7 +772,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               const SizedBox(height: 10),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(color: BK.main, borderRadius: BorderRadius.circular(12)),
+                decoration: BoxDecoration(color: BK.main, borderRadius: BorderRadius.circular(BK.r(12))),
                 child: Row(children: [
                   Expanded(child: Text(s.t('وفّرت', 'You save'), style: BK.t(BK.xs, w: FontWeight.w800))),
                   Text(BK.kwd(save, s.ar), style: BK.t(BK.xs, w: FontWeight.w800)),
@@ -796,7 +796,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         const SizedBox(height: 14),
         Container(
           clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: BK.line)),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(BK.r(16)), border: Border.all(color: BK.line)),
           child: Column(children: [
             if (online) payRow('online', s.t('دفع إلكتروني', 'Pay online'), const ['KNET', 'VISA'], last: !cash),
             if (cash) payRow('cash', s.t('الدفع عند الاستلام', 'Cash on delivery'), const ['COD'], last: true),
@@ -818,7 +818,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     );
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: BK.bg,
       body: SafeArea(
         bottom: false,
         child: loading
@@ -838,7 +838,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   if (gifting) ...[
                     Container(
                       padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: BK.line)),
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(BK.r(16)), border: Border.all(color: BK.line)),
                       child: Row(children: [
                         seg(false, Icons.local_shipping_outlined, s.t('التوصيل إليّ', 'Deliver to me')),
                         const SizedBox(width: 6),
@@ -850,7 +850,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   if (saved.isNotEmpty && !(giftMode && gifting)) ...[
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: BK.line)),
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(BK.r(16)), border: Border.all(color: BK.line)),
                       child: Row(children: [
                         const Icon(Icons.location_on_outlined, size: 16, color: BK.ink),
                         const SizedBox(width: 4),
@@ -891,9 +891,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     const SizedBox(height: 16),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                      decoration: BoxDecoration(color: cutoffAfter ? BK.yellow : Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: cutoffAfter ? BK.yellow : BK.line)),
+                      decoration: BoxDecoration(color: cutoffAfter ? BK.yellow : Colors.white, borderRadius: BorderRadius.circular(BK.r(16)), border: Border.all(color: cutoffAfter ? BK.yellow : BK.line)),
                       child: Row(children: [
-                        Container(width: 36, height: 36, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)), child: const Icon(Icons.local_shipping_outlined, size: 18, color: BK.ink)),
+                        Container(width: 36, height: 36, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(BK.r(12))), child: const Icon(Icons.local_shipping_outlined, size: 18, color: BK.ink)),
                         const SizedBox(width: 12),
                         Expanded(child: Text(cutoff, style: BK.t(BK.sm, w: FontWeight.w800))),
                       ]),
@@ -938,7 +938,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             width: 64,
             height: 64,
             clipBehavior: Clip.antiAlias,
-            decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: BK.line)),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(BK.r(16)), border: Border.all(color: BK.line)),
             child: NetImage(p.image),
           ),
           PositionedDirectional(
@@ -962,7 +962,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         const SizedBox(height: 10),
         Container(
           clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: BK.line)),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(BK.r(16)), border: Border.all(color: BK.line)),
           child: Column(children: [
             for (final (k, pc) in ps.indexed)
               Container(
@@ -982,11 +982,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         Container(
                           width: double.infinity,
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                          decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: BK.line)),
+                          decoration: BoxDecoration(borderRadius: BorderRadius.circular(BK.r(12)), border: Border.all(color: BK.line)),
                           child: Row(children: [
                             Expanded(child: Text('${pc['msg'] ?? ''}'.isNotEmpty ? '“${pc['msg']}”' : s.t('بدون نص', 'No text'), style: BK.t(BK.xs, w: FontWeight.w600, height: 1.6))),
                             if ('${pc['img'] ?? ''}'.startsWith('http'))
-                              ClipRRect(borderRadius: BorderRadius.circular(8), child: SizedBox(width: 40, height: 40, child: NetImage('${pc['img']}'))),
+                              ClipRRect(borderRadius: BorderRadius.circular(BK.r(8)), child: SizedBox(width: 40, height: 40, child: NetImage('${pc['img']}'))),
                           ]),
                         ),
                       ],

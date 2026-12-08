@@ -30,7 +30,7 @@ class _AuthShell extends StatelessWidget {
       final s = context.watch<AppState>();
       final logo = BzApp.instance.logo.isNotEmpty ? BzApp.instance.logo : s.logoUrl;
       return Scaffold(
-        backgroundColor: Colors.white,
+        backgroundColor: BK.bg,
         appBar: const PreferredSize(preferredSize: Size.fromHeight(64), child: BoooBar(back: true)),
         body: ListView(padding: const EdgeInsets.fromLTRB(16, 32, 16, 32), children: [
           Container(

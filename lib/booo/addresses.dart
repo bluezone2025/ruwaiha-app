@@ -106,8 +106,8 @@ class _BoooAddressesScreenState extends State<BoooAddressesScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (d) => AlertDialog(
-        backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        backgroundColor: BK.bg,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r(20))),
         content: Text(s.t('هل تريد حذف هذا العنوان؟', 'Delete this address?'), style: BK.t(BK.base, w: FontWeight.w800)),
         actions: [
           TextButton(onPressed: () => Navigator.pop(d, false), child: Text(s.t('إلغاء', 'Cancel'), style: BK.t(BK.sm, color: BK.mute))),
@@ -128,7 +128,7 @@ class _BoooAddressesScreenState extends State<BoooAddressesScreen> {
           isExpanded: true,
           style: BK.t(BK.sm),
           dropdownColor: Colors.white,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(BK.r(14)),
           icon: const Icon(Icons.keyboard_arrow_down_rounded, color: BK.ink),
           decoration: boooInput(hint),
           hint: Text(hint, style: BK.t(BK.sm, color: BK.mute, w: FontWeight.w600)),
@@ -136,7 +136,7 @@ class _BoooAddressesScreenState extends State<BoooAddressesScreen> {
           onChanged: on,
         );
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: BK.bg,
       appBar: BrandHeader(showBack: true, title: s.t('العناوين المحفوظة', 'Saved addresses')),
       body: loading
           ? const Center(child: CircularProgressIndicator(color: BK.ink, strokeWidth: 2))
@@ -149,7 +149,7 @@ class _BoooAddressesScreenState extends State<BoooAddressesScreen> {
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
                       color: a['default'] == true ? BK.main : Colors.white,
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(BK.r(16)),
                       border: Border.all(color: a['default'] == true ? BK.main : BK.line, width: 2),
                     ),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

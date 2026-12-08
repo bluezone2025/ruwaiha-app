@@ -3,18 +3,22 @@
 // app's screens look exactly like the site. Used only when the store runs the Booo website (its
 // cart answers at /api/booo/cart); every other store keeps the app's own look.
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
 import '../api/models.dart';
+import '../app_config.dart';
+import '../widgets/product_styles.dart';
 import '../screens/product_screen.dart';
 import '../state/app_state.dart';
 import '../widgets/common.dart';
 import '../widgets/effects.dart';
 
 class BK {
-  static const main = Color(0xFFDCEDC8), yellow = Color(0xFFFFF59D), pink = Color(0xFFF8A6B8), peri = Color(0xFFBFCEEC);
-  static const ink = Color(0xFF1F1F1F), mute = Color(0xFF6B6B6B), line = Color(0xFFECECEC), white = Colors.white;
+  // From App Studio «الألوان» (the website's own colours when imported): لمسة = the green, النص, النص الثانوي,
+  // الكروت and خلفية الصفحات. The yellow, pink and blue of the design and the thin lines stay as the website.
+  static const main = TokColor('accent', 0xFFDCEDC8), ink = TokColor('text', 0xFF1F1F1F), mute = TokColor('muted', 0xFF6B6B6B);
+  static const white = TokColor('surface', 0xFFFFFFFF), bg = TokColor('background', 0xFFFFFFFF);
+  static const yellow = Color(0xFFFFF59D), pink = Color(0xFFF8A6B8), peri = Color(0xFFBFCEEC), line = Color(0xFFECECEC);
 
   // --fs-*: phones use the smaller titles of the design
   static const xs = 12.0, sm = 13.5, base = 15.0, md = 17.0, lg = 18.0, xl = 20.0, x2 = 23.0;
@@ -29,21 +33,32 @@ class BK {
   /// The same, inside build(): the widget is drawn again once the store is known.
   static bool live(BuildContext context) => context.select<CartState, bool>((c) => c.site == true);
 
-  /// Cairo, the website's font (Arabic and English).
-  static final String? font = () {
-    try {
-      return GoogleFonts.cairo().fontFamily;
-    } catch (_) {
-      return null;
-    }
-  }();
+  /// The font is the one chosen in App Studio («الخطوط والشكل», Cairo when imported from the website),
+  /// applied by the app's theme; its size follows «حجم الخط».
+  static const String? font = null;
 
+  /// A corner as App Studio's «دوران الحواف» says (the website's 20px = the sizes written here).
+  static double r(double x) => x * Tokens.radius / 20;
+
+  /// The product grid as App Studio's «كارت المنتج» says: two or three in a row, square or tall pictures,
+  /// and room for the wide add button.
+  static bool get siteCard => !const {'overlay', 'minimal', 'horizontal', 'luxe'}.contains(ProductLook.card);
+  static double get photo => ProductLook.ratio == 'tall' ? 4 / 3 : 1;
+  static SliverGridDelegate grid(double w, {double pad = 32}) {
+    if (!siteCard) return ProductLook.delegate(w, hPad: pad);
+    final cols = ProductLook.compact ? 3 : 2;
+    final gap = cols == 3 ? 10.0 : 16.0;
+    final cell = (w - pad - gap * (cols - 1)) / cols;
+    final inner = cell - (cols == 3 ? 16 : 24);
+    final text = (cols == 3 ? 104.0 : 118.0) + (ProductLook.add == 'bar' ? 48 : 0);
+    return SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, crossAxisSpacing: gap, mainAxisSpacing: gap, mainAxisExtent: inner * photo + (cols == 3 ? 16 : 24) + text);
+  }
   static TextStyle t(double size, {FontWeight w = FontWeight.w700, Color color = ink, double? height, TextDecoration? deco}) =>
       TextStyle(fontFamily: font, fontSize: size, fontWeight: w, color: color, height: height, decoration: deco);
 
   /// .booo-card
-  static BoxDecoration box({Color color = white, double r = rCard, Color border = line}) =>
-      BoxDecoration(color: color, borderRadius: BorderRadius.circular(r), border: Border.all(color: border), boxShadow: card);
+  static BoxDecoration box({Color color = white, double? r, Color border = line}) =>
+      BoxDecoration(color: color, borderRadius: BorderRadius.circular(r ?? BK.r(rCard)), border: Border.all(color: border), boxShadow: card);
 
   /// «18.500 د.ك»
   static String kwd(double v, bool ar) => '${v.toStringAsFixed(3)} ${ar ? 'د.ك' : 'KWD'}';
@@ -61,15 +76,15 @@ class BoooButton extends StatelessWidget {
       opacity: onTap == null ? .6 : 1,
       child: Material(
         color: color,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(BK.r(16)),
         child: InkWell(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(BK.r(16)),
           onTap: onTap,
           // 48 high and as wide as its place (not stretched to the whole screen in a bottom bar)
           child: Container(
             constraints: const BoxConstraints(minHeight: 48),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), boxShadow: BK.pill),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(BK.r(16)), boxShadow: BK.pill),
             child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
               Flexible(child: DefaultTextStyle.merge(style: BK.t(BK.base, w: FontWeight.w800), textAlign: TextAlign.center, child: child)),
             ]),
@@ -89,10 +104,10 @@ InputDecoration boooInput(String hint, {Widget? prefix}) => InputDecoration(
       fillColor: Colors.white,
       isDense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: BK.line, width: 1.5)),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: BK.main, width: 3)),
-      errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: BK.pink, width: 1.5)),
-      focusedErrorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: BK.pink, width: 2)),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.r(14)), borderSide: const BorderSide(color: BK.line, width: 1.5)),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.r(14)), borderSide: const BorderSide(color: BK.main, width: 3)),
+      errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.r(14)), borderSide: const BorderSide(color: BK.pink, width: 1.5)),
+      focusedErrorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.r(14)), borderSide: const BorderSide(color: BK.pink, width: 2)),
     );
 
 /// A round pill like the site's age / brand badges.
@@ -122,16 +137,18 @@ class BoooCard extends StatelessWidget {
     final disc = p.hasDiscount && p.price > 0 ? ((1 - p.salePrice / p.price) * 100).round() : 0;
     final brand = '${p.raw['brand_name'] ?? (p.raw['brand'] is Map ? (p.raw['brand'] as Map)['name'] ?? '' : '')}'.trim();
     void open() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProductScreen(productId: p.id, preview: p)));
+    final small = ProductLook.compact;
+    final add = ProductLook.add;   // circle | bar | none (App Studio)
     return GestureDetector(
       onTap: open,
       child: Container(
-        padding: const EdgeInsets.all(12),
+        padding: EdgeInsets.all(small ? 8 : 12),
         decoration: BK.box(),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           AspectRatio(
-            aspectRatio: 1,
+            aspectRatio: 1 / BK.photo,
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(BK.r(16)),
               child: Stack(fit: StackFit.expand, children: [
                 Hero(tag: 'p-${p.id}', child: NetImage(p.image)),
                 PositionedDirectional(
@@ -142,7 +159,7 @@ class BoooCard extends StatelessWidget {
                     child: Icon(fav ? Icons.favorite : Icons.favorite_border, size: 20, color: fav ? BK.ink : BK.mute),
                   ),
                 ),
-                if (p.inStock)
+                if (p.inStock && add == 'circle')
                   PositionedDirectional(
                     bottom: 10,
                     end: 10,
@@ -163,7 +180,7 @@ class BoooCard extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 4),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 6, runSpacing: 2, children: [
-                Text(BK.kwd(p.finalPrice, s.ar), style: BK.t(BK.md, w: FontWeight.w900)),
+                Text(BK.kwd(p.finalPrice, s.ar), style: BK.t(small ? BK.sm : BK.md, w: FontWeight.w900)),
                 if (old > 0) Text(old.toStringAsFixed(3), style: BK.t(BK.xs, color: BK.mute, deco: TextDecoration.lineThrough)),
                 if (disc > 0)
                   Container(
@@ -175,13 +192,22 @@ class BoooCard extends StatelessWidget {
               if (brand.isNotEmpty && brand != 'null') Text(brand.toUpperCase(), style: BK.t(11, w: FontWeight.w900)),
               const SizedBox(height: 4),
               SizedBox(
-                height: 42,
-                child: Text(p.title(s.ar), maxLines: 2, overflow: TextOverflow.ellipsis, style: BK.t(BK.sm, w: FontWeight.w700, height: 1.55)),
+                height: small ? 36 : 42,
+                child: Text(p.title(s.ar), maxLines: 2, overflow: TextOverflow.ellipsis, style: BK.t(small ? BK.xs : BK.sm, w: FontWeight.w700, height: 1.55)),
               ),
               if (!p.inStock)
                 Text(p.comingSoon ? s.t('قريباً', 'Soon') : s.t('نفدت الكمية', 'Sold out'), style: BK.t(BK.xs, color: BK.mute)),
             ]),
           ),
+          if (add == 'bar' && p.inStock) ...[
+            const SizedBox(height: 8),
+            Builder(
+              builder: (b) => SizedBox(
+                height: 40,
+                child: BoooButton(onTap: () => quickAdd(b, p), child: FittedBox(child: Text(s.t('أضف للسلة', 'Add to cart')))),
+              ),
+            ),
+          ],
         ]),
       ),
     );

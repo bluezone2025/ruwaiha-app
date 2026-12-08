@@ -52,7 +52,7 @@ class _BoooInvoiceScreenState extends State<BoooInvoiceScreen> {
         if (!did) home();
       },
       child: Scaffold(
-        backgroundColor: Colors.white,
+        backgroundColor: BK.bg,
         appBar: BrandHeader(showBack: !widget.done, title: widget.done ? null : '${s.t('فاتورة الطلب', 'Order invoice')} #${widget.orderId}'),
         body: loading
             ? const Center(child: CircularProgressIndicator(color: BK.ink, strokeWidth: 2))
@@ -183,7 +183,7 @@ class _BoooInvoiceScreenState extends State<BoooInvoiceScreen> {
             return Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: Row(children: [
-                Container(width: 56, height: 56, clipBehavior: Clip.antiAlias, decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: BK.line)), child: NetImage(p.image)),
+                Container(width: 56, height: 56, clipBehavior: Clip.antiAlias, decoration: BoxDecoration(borderRadius: BorderRadius.circular(BK.r(14)), border: Border.all(color: BK.line)), child: NetImage(p.image)),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

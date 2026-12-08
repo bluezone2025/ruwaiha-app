@@ -273,7 +273,7 @@ class _ShellState extends State<Shell> {
       (3, Icons.person_outline, Icons.person, s.t('حسابي', 'Account')),
     ];
     return Scaffold(
-      backgroundColor: BK.live(context) ? Colors.white : (tab == 0 ? RD.softCream : RColors.bg),
+      backgroundColor: BK.live(context) ? BK.bg : (tab == 0 ? RD.softCream : RColors.bg),
       // Only the visible tab takes part in photo transitions (the same product can sit in two tabs).
       body: IndexedStack(index: tab, children: [for (int i = 0; i < pages.length; i++) TickerMode(enabled: i == tab, child: HeroMode(enabled: i == tab, child: pages[i]))]),
       bottomNavigationBar: _nav(context, items.where((it) => (it.$1 != 1 || BzApp.instance.nav('collection')) && (it.$1 != 2 || BzApp.instance.nav('wishlist'))).toList()),
@@ -324,7 +324,8 @@ class _ShellState extends State<Shell> {
 
   /// The bottom bar in the shape chosen in App Studio: floating | docked | icons | center.
   Widget _nav(BuildContext context, List<(int, IconData, IconData, String)> items) {
-    if (BK.live(context)) return _boooNav(items);
+    // the Booo website's white bar for «شريط ثابت أسفل الشاشة» (what its import picks); the other shapes as chosen
+    if (BK.live(context) && (BzApp.instance.active ? BzApp.instance.opt('navbar', 'style', 'floating') : 'floating') == 'docked') return _boooNav(items);
     final style = BzApp.instance.active ? BzApp.instance.opt('navbar', 'style', 'floating') : 'floating';
     final bg = tab == 0 ? RD.softCream : RColors.bg;
     if (style == 'docked' || style == 'center') {

@@ -74,7 +74,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   Widget _booo(BuildContext context, AppState s) {
     final w = MediaQuery.of(context).size.width;
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: BK.bg,
       body: SafeArea(
         bottom: false,
         child: loading
@@ -107,7 +107,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                           padding: const EdgeInsets.all(12),
                           decoration: BK.box(),
                           child: Column(children: [
-                            AspectRatio(aspectRatio: 4 / 3, child: ClipRRect(borderRadius: BorderRadius.circular(16), child: NetImage(c.image))),
+                            AspectRatio(aspectRatio: 4 / 3, child: ClipRRect(borderRadius: BorderRadius.circular(BK.r(16)), child: NetImage(c.image))),
                             const SizedBox(height: 12),
                             Text(c.title(s.ar), maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: BK.t(BK.base, w: FontWeight.w800)),
                           ]),

@@ -60,7 +60,7 @@ class _CategoryProductsScreenState extends State<CategoryProductsScreen> {
     }
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: BK.bg,
       body: PagedProducts(
         key: ValueKey('booo-cat-$id-$sub'),
         header: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

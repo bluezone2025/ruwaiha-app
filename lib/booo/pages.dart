@@ -60,7 +60,7 @@ class BoooPageScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: BK.bg,
       appBar: const BrandHeader(showBack: true),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         Container(
@@ -75,7 +75,7 @@ class BoooPageScreen extends StatelessWidget {
                   width: 56,
                   height: 56,
                   alignment: Alignment.center,
-                  decoration: BoxDecoration(color: BK.main, borderRadius: BorderRadius.circular(16)),
+                  decoration: BoxDecoration(color: BK.main, borderRadius: BorderRadius.circular(BK.r(16))),
                   child: Text('${page['icon'] ?? '📄'}', style: const TextStyle(fontSize: 28)),
                 ),
                 const SizedBox(width: 14),

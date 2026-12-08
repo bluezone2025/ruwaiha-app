@@ -319,7 +319,7 @@ class _CartScreenState extends State<CartScreen> {
               if (free > 0) ...[
                 Container(
                   padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: BK.line)),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(BK.r(20)), border: Border.all(color: BK.line)),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     remaining > 0
                         ? Text.rich(TextSpan(style: BK.t(BK.base, w: FontWeight.w800), children: [
@@ -385,9 +385,9 @@ class _CartScreenState extends State<CartScreen> {
                       height: 44,
                       child: Material(
                         color: BK.main,
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: BorderRadius.circular(BK.r(16)),
                         child: InkWell(
-                          borderRadius: BorderRadius.circular(16),
+                          borderRadius: BorderRadius.circular(BK.r(16)),
                           onTap: couponBusy ? null : () => applyCoupon(cart, s),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -450,7 +450,7 @@ class _CartScreenState extends State<CartScreen> {
         if (!didPop) remind();
       },
       child: Scaffold(
-        backgroundColor: Colors.white,
+        backgroundColor: BK.bg,
         body: SafeArea(
           bottom: false,
           child: Column(children: [
@@ -472,8 +472,8 @@ class _CartScreenState extends State<CartScreen> {
                       final ok = await showDialog<bool>(
                         context: context,
                         builder: (d) => AlertDialog(
-                          backgroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                          backgroundColor: BK.bg,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r(20))),
                           content: Text(s.t('حذف كل المنتجات من السلة؟', 'Remove everything from the cart?'), style: BK.t(BK.base, w: FontWeight.w800)),
                           actions: [
                             TextButton(onPressed: () => Navigator.pop(d, false), child: Text(s.t('إلغاء', 'Cancel'), style: BK.t(BK.sm, color: BK.mute))),
@@ -548,7 +548,7 @@ class _CartScreenState extends State<CartScreen> {
           Row(children: [
             GestureDetector(
               onTap: open,
-              child: ClipRRect(borderRadius: BorderRadius.circular(16), child: SizedBox(width: 80, height: 80, child: NetImage(p.image))),
+              child: ClipRRect(borderRadius: BorderRadius.circular(BK.r(16)), child: SizedBox(width: 80, height: 80, child: NetImage(p.image))),
             ),
             const SizedBox(width: 16),
             Expanded(
