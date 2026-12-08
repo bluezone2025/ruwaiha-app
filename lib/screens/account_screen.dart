@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../api/api_client.dart';
 import '../api/models.dart';
 import '../app_config.dart';
+import '../booo/kit.dart';
 import '../config.dart';
 import '../fonts.dart';
 import '../main.dart';
@@ -18,9 +19,96 @@ import 'auth_screens.dart';
 class AccountScreen extends StatelessWidget {
   const AccountScreen({super.key});
 
+  /// The website's account (pages/myAccount.blade.php): a card with the first letter, name and phone,
+  /// then my details, my orders, favourites and sign out; the store pages below.
+  Widget _booo(BuildContext context, AppState s) {
+    final u = s.user ?? {};
+    final name = '${u['name'] ?? ''}';
+    Widget item(IconData icon, String t, VoidCallback onTap, {bool on = false}) => GestureDetector(
+          onTap: onTap,
+          child: Container(
+            margin: const EdgeInsets.only(bottom: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(color: on ? BK.main : Colors.white, borderRadius: BorderRadius.circular(12)),
+            child: Row(children: [
+              Icon(icon, size: 19, color: BK.ink),
+              const SizedBox(width: 10),
+              Expanded(child: Text(t, style: BK.t(BK.sm, w: FontWeight.w800))),
+              Icon(s.ar ? Icons.chevron_left_rounded : Icons.chevron_right_rounded, size: 18, color: BK.mute),
+            ]),
+          ),
+        );
+    return Scaffold(
+      backgroundColor: Colors.white,
+      appBar: BrandHeader(title: s.t('حسابي', 'My account')),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BK.box(),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (!s.signedIn) ...[
+              Text(s.t('أهلاً بك في بووو', 'Welcome to booo'), style: BK.t(BK.xl, w: FontWeight.w900)),
+              const SizedBox(height: 6),
+              Text(s.t('سجّل الدخول لمتابعة طلباتك ومفضلتك', 'Sign in to follow your orders and wishlist'), style: BK.t(BK.sm, color: BK.mute, w: FontWeight.w600)),
+              const SizedBox(height: 16),
+              BoooButton(onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LoginScreen())), child: Text(s.t('تسجيل الدخول', 'Sign in'))),
+            ] else ...[
+              Container(
+                padding: const EdgeInsets.only(bottom: 16),
+                margin: const EdgeInsets.only(bottom: 12),
+                decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: BK.line))),
+                child: Row(children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: BK.main, borderRadius: BorderRadius.circular(16)),
+                    child: Text(name.isNotEmpty ? name.characters.first : '؟', style: BK.t(BK.lg, w: FontWeight.w900)),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: BK.t(BK.sm, w: FontWeight.w900)),
+                      Text('${(u['phone'] ?? '').toString().isNotEmpty ? u['phone'] : u['email'] ?? ''}', textDirection: TextDirection.ltr, style: BK.t(BK.xs, color: BK.mute, w: FontWeight.w600)),
+                    ]),
+                  ),
+                ]),
+              ),
+              item(Icons.person_outline_rounded, s.t('بياناتي الشخصية', 'My details'), () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BoooProfileScreen()))),
+              item(Icons.inventory_2_outlined, s.t('طلباتي', 'My orders'), () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OrdersScreen()))),
+              item(Icons.favorite_border_rounded, s.t('المفضلة', 'Wishlist'), () => Shell.goTab(context, 2)),
+              item(Icons.logout_rounded, s.t('تسجيل الخروج', 'Sign out'), () async {
+                await s.logout();
+                if (context.mounted) {
+                  context.read<WishlistState>().clear();
+                  context.read<CartState>().refresh();
+                }
+              }),
+            ],
+          ]),
+        ),
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BK.box(),
+          child: Column(children: [
+            item(Icons.language_rounded, s.ar ? 'English' : 'العربية', () => s.setLang(s.ar ? 'en' : 'ar')),
+            item(Icons.support_agent_rounded, s.t('تواصل معنا', 'Contact us'), () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ContactScreen()))),
+            item(Icons.info_outline_rounded, s.t('من نحن', 'About us'), () => openInfo(context, 'about', s.t('من نحن', 'About us'))),
+            item(Icons.privacy_tip_outlined, s.t('سياسة الخصوصية', 'Privacy policy'), () => openInfo(context, 'privacy_policy', s.t('سياسة الخصوصية', 'Privacy policy'))),
+            item(Icons.description_outlined, s.t('الشروط والأحكام', 'Terms'), () => openInfo(context, 'terms', s.t('الشروط والأحكام', 'Terms'))),
+            item(Icons.local_shipping_outlined, s.t('سياسة الاستبدال والاسترجاع', 'Returns & refunds'), () => openInfo(context, 'returns', s.t('سياسة الاستبدال والاسترجاع', 'Returns & refunds'))),
+            if (s.signedIn) item(Icons.person_remove_outlined, s.t('حذف الحساب', 'Delete account'), () => confirmDelete(context)),
+          ]),
+        ),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
+    if (BK.live(context)) return _booo(context, s);
     final u = s.user ?? {};
     final name = '${u['name'] ?? ''}';
     return Scaffold(
@@ -381,9 +469,107 @@ class _OrdersScreenState extends State<OrdersScreen> {
     if (mounted) setState(() => loading = false);
   }
 
+  /// One order as the website lists it: #id, status, gift, date, the pieces' pictures, total, invoice.
+  Widget _boooOrder(AppState s, Map<String, dynamic> o) {
+    const st = {
+      'pending': ['قيد الانتظار', 'Pending', 'y'],
+      'in_process': ['قيد التجهيز', 'Being prepared', 'g'],
+      'processing': ['قيد التجهيز', 'Being prepared', 'g'],
+      'shipped': ['قيد التوصيل', 'Out for delivery', 'g'],
+      'delivered': ['تم التوصيل', 'Delivered', 'w'],
+      'cancelled': ['ملغي', 'Cancelled', 'g'],
+      'canceled': ['ملغي', 'Cancelled', 'g'],
+    };
+    final m = st['${o['status'] ?? ''}'.toLowerCase()];
+    final label = m == null ? '${o['status_in_language'] ?? o['status'] ?? ''}' : (s.ar ? m[0] : m[1]);
+    final bg = m == null || m[2] == 'w' ? Colors.white : (m[2] == 'y' ? BK.yellow : BK.main);
+    final pics = [
+      for (final it in asList(o['items'] ?? o['order_items']))
+        '${dig(it, ['product', 'image_url']) ?? dig(it, ['product', 'image']) ?? it['image'] ?? ''}',
+    ].where((x) => x.startsWith('http')).toList();
+    final when = '${o['created_at'] ?? ''}'.replaceAll('T', ' ');
+    return GestureDetector(
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => OrderDetailScreen(orderId: asInt(o['id'])))),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: BK.line)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, runSpacing: 6, children: [
+            Text('#${o['id']}', style: BK.t(BK.base, w: FontWeight.w900)),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+              decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(99), border: bg == Colors.white ? Border.all(color: BK.line) : null),
+              child: Text(label, style: BK.t(BK.xs, w: FontWeight.w900)),
+            ),
+            if (o['gift_send'] == true || o['gift_send'] == 1)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                decoration: BoxDecoration(color: BK.main, borderRadius: BorderRadius.circular(99)),
+                child: Text('🎁 ${s.t('هدية', 'Gift')}', style: BK.t(BK.xs, w: FontWeight.w900)),
+              ),
+          ]),
+          const SizedBox(height: 4),
+          Text(when.length > 16 ? when.substring(0, 16) : when, style: BK.t(BK.xs, color: BK.mute)),
+          if (pics.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 48,
+              child: ListView(scrollDirection: Axis.horizontal, children: [
+                for (final p in pics)
+                  Container(
+                    width: 48,
+                    height: 48,
+                    margin: const EdgeInsetsDirectional.only(end: 8),
+                    clipBehavior: Clip.antiAlias,
+                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: BK.line)),
+                    child: NetImage(p),
+                  ),
+              ]),
+            ),
+          ],
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.only(top: 10),
+            decoration: const BoxDecoration(border: Border(top: BorderSide(color: BK.line))),
+            child: Row(children: [
+              Expanded(
+                child: Text.rich(TextSpan(style: BK.t(BK.sm, color: BK.mute), children: [
+                  TextSpan(text: '${s.t('الإجمالي:', 'Total:')} '),
+                  TextSpan(text: BK.kwd(asDouble(o['total']), s.ar), style: BK.t(BK.md, w: FontWeight.w900)),
+                ])),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                decoration: BoxDecoration(color: BK.main, borderRadius: BorderRadius.circular(12)),
+                child: Text('📄 ${s.t('عرض الطلب', 'View order')}', style: BK.t(BK.xs, w: FontWeight.w800)),
+              ),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
+    if (BK.live(context)) {
+      return Scaffold(
+        backgroundColor: Colors.white,
+        appBar: BrandHeader(showBack: true, title: s.t('سجل طلباتي', 'My orders')),
+        body: loading
+            ? const Center(child: CircularProgressIndicator(color: BK.ink, strokeWidth: 2))
+            : RefreshIndicator(
+                color: BK.ink,
+                onRefresh: load,
+                child: ListView(padding: const EdgeInsets.all(16), physics: const AlwaysScrollableScrollPhysics(), children: [
+                  if (error != null) ErrorRetry(error == 'x' ? s.t('تعذر التحميل', 'Could not load') : error!, load),
+                  if (error == null && orders.isEmpty) Text(s.t('لا توجد طلبات حتى الآن.', 'No orders yet.'), style: BK.t(BK.sm, color: BK.mute)),
+                  for (final o in orders) ...[_boooOrder(s, o), const SizedBox(height: 12)],
+                ]),
+              ),
+      );
+    }
     return Scaffold(
       appBar: BrandHeader(showBack: true, title: s.t('طلباتي', 'My orders')),
       body: loading
@@ -531,4 +717,84 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
           Text(b, style: TextStyle(fontWeight: bold ? FontWeight.w600 : FontWeight.w500, fontSize: bold ? 17 : 14)),
         ]),
       );
+}
+
+
+/// The website's «بياناتي الشخصية»: full name, phone, email and «حفظ التعديلات».
+class BoooProfileScreen extends StatefulWidget {
+  const BoooProfileScreen({super.key});
+  @override
+  State<BoooProfileScreen> createState() => _BoooProfileScreenState();
+}
+
+class _BoooProfileScreenState extends State<BoooProfileScreen> {
+  final form = GlobalKey<FormState>();
+  late final name = TextEditingController(text: '${context.read<AppState>().user?['name'] ?? ''}');
+  late final phone = TextEditingController(text: '${context.read<AppState>().user?['phone'] ?? ''}');
+  late final email = TextEditingController(text: '${context.read<AppState>().user?['email'] ?? ''}');
+  bool busy = false;
+
+  @override
+  void dispose() {
+    name.dispose();
+    phone.dispose();
+    email.dispose();
+    super.dispose();
+  }
+
+  Future<void> save() async {
+    final s = context.read<AppState>();
+    if (!form.currentState!.validate()) return;
+    setState(() => busy = true);
+    try {
+      await s.saveProfile({'name': name.text.trim(), 'phone': phone.text.trim(), if (email.text.trim().isNotEmpty) 'email': email.text.trim()});
+      if (mounted) toast(context, s.t('تم حفظ بياناتك', 'Your details are saved'));
+    } on ApiException catch (e) {
+      if (mounted) toast(context, e.message, error: true);
+    } catch (_) {
+      if (mounted) toast(context, s.t('تعذّر الحفظ', 'Could not save'), error: true);
+    }
+    if (mounted) setState(() => busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    Widget label(String t) => Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(t, style: BK.t(BK.xs, color: BK.mute, w: FontWeight.w800)));
+    return Scaffold(
+      backgroundColor: Colors.white,
+      appBar: BrandHeader(showBack: true, title: s.t('بياناتي الشخصية', 'My details')),
+      body: Form(
+        key: form,
+        child: ListView(padding: const EdgeInsets.all(16), children: [
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BK.box(),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              label(s.t('الاسم الكامل *', 'Full name *')),
+              TextFormField(controller: name, style: BK.t(BK.sm), decoration: boooInput(''), validator: (v) => (v ?? '').trim().isEmpty ? s.t('مطلوب', 'Required') : null),
+              const SizedBox(height: 14),
+              label(s.t('رقم الهاتف *', 'Phone number *')),
+              TextFormField(
+                controller: phone,
+                keyboardType: TextInputType.phone,
+                textDirection: TextDirection.ltr,
+                style: BK.t(BK.sm),
+                decoration: boooInput(''),
+                validator: (v) => (v ?? '').replaceAll(RegExp(r'[^0-9]'), '').length < 8 ? s.t('أدخل رقم هاتف صحيح', 'Enter a valid phone number') : null,
+              ),
+              const SizedBox(height: 14),
+              label(s.t('البريد الإلكتروني (اختياري)', 'Email (optional)')),
+              TextFormField(controller: email, keyboardType: TextInputType.emailAddress, textDirection: TextDirection.ltr, style: BK.t(BK.sm), decoration: boooInput('')),
+              const SizedBox(height: 20),
+              BoooButton(
+                onTap: busy ? null : save,
+                child: busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: BK.ink)) : Text(s.t('حفظ التعديلات', 'Save changes')),
+              ),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
 }
