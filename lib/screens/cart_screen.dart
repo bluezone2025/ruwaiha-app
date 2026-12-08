@@ -152,6 +152,100 @@ class _CartScreenState extends State<CartScreen> {
     }
   }
 
+  Widget _row(String a, String b) => Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Row(children: [
+          Text(a, style: const TextStyle(color: RColors.muted, fontSize: 13)),
+          const Spacer(),
+          Text(b, style: const TextStyle(color: RColors.ink, fontWeight: FontWeight.w600, fontSize: 13)),
+        ]),
+      );
+
+  /// The wrapping and gift card of each piece of a line, as the website lists them.
+  List<String> _pieceLines(Map<String, dynamic> it, AppState s) {
+    final ps = asList(it['pieces']);
+    if (ps.isEmpty || ps.every((p) => asInt(p['wrap_id']) == 0 && p['gift'] != true)) return [s.t('بدون تغليف', 'No wrapping')];
+    return [
+      for (final (i, p) in ps.indexed)
+        [
+          if (ps.length > 1) s.t('القطعة ${i + 1}:', 'Piece ${i + 1}:'),
+          asInt(p['wrap_id']) > 0 ? '🎀 ${p['wrap'] ?? ''} (${money(asDouble(p['price']), s.ar)})' : s.t('بدون تغليف', 'No wrapping'),
+          if (p['gift'] == true) '• 💌 ${s.t('هدية', 'Gift')}${'${p['msg'] ?? ''}'.isNotEmpty ? ': ${p['msg']}' : ''}',
+        ].join(' '),
+    ];
+  }
+
+  /// Edits the wrapping and gift card of each piece of one line (as the website's cart).
+  Future<void> editPieces(Map<String, dynamic> it) async {
+    final s = context.read<AppState>();
+    final cart = context.read<CartState>();
+    final id = asInt(it['id']);
+    final ps = asList(it['pieces']);
+    final qty = asInt(it['quantity']);
+    final wrapIds = [for (int i = 0; i < qty; i++) i < ps.length ? asInt(ps[i]['wrap_id']) : 0];
+    final gifts = [for (int i = 0; i < qty; i++) i < ps.length && ps[i]['gift'] == true];
+    final msgs = [for (int i = 0; i < qty; i++) TextEditingController(text: i < ps.length ? '${ps[i]['msg'] ?? ''}' : '')];
+    final ok = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      backgroundColor: Colors.white,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => Padding(
+          padding: EdgeInsets.fromLTRB(18, 0, 18, 18 + MediaQuery.of(ctx).viewInsets.bottom),
+          child: SingleChildScrollView(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text(s.t('التغليف والإهداء', 'Wrapping and gifting'), style: TX.title.copyWith(color: RColors.ink)),
+              for (int i = 0; i < qty; i++) ...[
+                const SizedBox(height: 12),
+                if (qty > 1) Text(s.t('القطعة ${i + 1}', 'Piece ${i + 1}'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                if (cart.wraps.length > 1)
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    for (final w in cart.wraps)
+                      ChoiceChip(
+                        selected: wrapIds[i] == asInt(w['id']),
+                        onSelected: (_) => set(() => wrapIds[i] = asInt(w['id'])),
+                        label: Text('${w['name']}  ${asDouble(w['price']) > 0 ? '+${money(asDouble(w['price']), s.ar)}' : s.t('مجاناً', 'Free')}', style: const TextStyle(fontSize: 12.5)),
+                      ),
+                  ]),
+                if (cart.gifting) ...[
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    value: gifts[i],
+                    onChanged: (v) => set(() => gifts[i] = v == true),
+                    title: Text(s.t('أرسل هذه القطعة كهدية', 'Send this piece as a gift'), style: const TextStyle(fontSize: 13)),
+                  ),
+                  if (gifts[i])
+                    TextField(
+                      controller: msgs[i],
+                      maxLength: 200,
+                      maxLines: 3,
+                      decoration: InputDecoration(hintText: s.t('نص بطاقة الإهداء…', 'Gift card words…'), border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)), isDense: true),
+                    ),
+                ],
+              ],
+              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(onPressed: () => Navigator.of(ctx).pop(true), style: brownButton(), child: Text(s.t('حفظ', 'Save'))),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+    if (ok == true) {
+      await run(id, () => cart.savePieces(id, [
+            for (int i = 0; i < qty; i++) {'wrap_id': wrapIds[i], 'is_gift': gifts[i] ? 1 : 0, if (gifts[i]) 'gift_message': msgs[i].text.trim(), 'keep_image': 1},
+          ]));
+    }
+    for (final c in msgs) {
+      c.dispose();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
@@ -217,6 +311,21 @@ class _CartScreenState extends State<CartScreen> {
                               if (color != null)
                                 Text('${s.t('اللون', 'Colour')}: ${(s.ar ? color['title_ar'] : color['title_en']) ?? color['name'] ?? ''}',
                                     style: const TextStyle(color: RColors.muted, fontSize: 12.5)),
+                              if ('${it['variant'] ?? ''}'.isNotEmpty && '${it['variant']}' != 'null')
+                                Text('${it['variant']}', style: const TextStyle(color: RColors.muted, fontSize: 12.5)),
+                              if (cart.site == true) ...[
+                                const SizedBox(height: 4),
+                                for (final line in _pieceLines(it, s)) Text(line, style: const TextStyle(color: RColors.text, fontSize: 12)),
+                                if (cart.wraps.length > 1 || cart.gifting)
+                                  InkWell(
+                                    onTap: busy.contains(id) ? null : () => editPieces(it),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(vertical: 4),
+                                      child: Text(s.t('تعديل التغليف والإهداء', 'Edit wrapping and gifting'),
+                                          style: const TextStyle(color: RColors.brown, fontWeight: FontWeight.w700, fontSize: 12.5, decoration: TextDecoration.underline)),
+                                    ),
+                                  ),
+                              ],
                               const SizedBox(height: 10),
                               Row(children: [
                                 Expanded(child: Text(money(line, s.ar), style: TX.price.copyWith(color: RColors.brown, fontSize: 14.5))),
@@ -243,14 +352,27 @@ class _CartScreenState extends State<CartScreen> {
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      if (cart.site == true) ...[
+                        _row(s.t('المجموع الفرعي', 'Subtotal'), money(cart.subtotal, s.ar)),
+                        if (cart.wrapFee > 0) _row(s.t('التغليف', 'Wrapping'), money(cart.wrapFee, s.ar)),
+                        _row(s.t('التوصيل', 'Delivery'), s.t('يُحدَّد حسب منطقتك', 'Set by your area')),
+                        const Divider(height: 18),
+                        if (cart.gifting)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: Text(s.t('يمكنك إرسال الطلب كهدية في الخطوة التالية 🎁', 'You can send the order as a gift in the next step 🎁'),
+                                style: const TextStyle(color: RColors.muted, fontSize: 12)),
+                          ),
+                      ],
                       Row(children: [
-                        Text(s.t('المجموع', 'Subtotal'), style: const TextStyle(fontWeight: FontWeight.w500, color: RColors.muted)),
+                        Text(cart.site == true ? s.t('الإجمالي قبل التوصيل', 'Total before delivery') : s.t('المجموع', 'Subtotal'),
+                            style: const TextStyle(fontWeight: FontWeight.w500, color: RColors.muted)),
                         const Spacer(),
                         AnimatedSwitcher(
                           duration: const Duration(milliseconds: 250),
                           transitionBuilder: (c, a) => FadeTransition(opacity: a, child: SlideTransition(position: Tween(begin: const Offset(0, .4), end: Offset.zero).animate(a), child: c)),
-                          child: Text(money(cart.subtotal, s.ar),
-                              key: ValueKey(cart.subtotal), style: TX.price.copyWith(fontSize: 18, color: RColors.ink)),
+                          child: Text(money(cart.subtotal + cart.wrapFee, s.ar),
+                              key: ValueKey(cart.subtotal + cart.wrapFee), style: TX.price.copyWith(fontSize: 18, color: RColors.ink)),
                         ),
                       ]),
                       const SizedBox(height: 12),
@@ -259,7 +381,9 @@ class _CartScreenState extends State<CartScreen> {
                         child: ElevatedButton(
                           onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CheckoutScreen())),
                           style: brownButton(),
-                          child: Text(s.t('إتمام الطلب', 'Checkout')),
+                          child: Text(cart.site == true
+                              ? '${s.t('المتابعة لإتمام الطلب', 'Continue to checkout')} • ${money(cart.subtotal + cart.wrapFee, s.ar)}'
+                              : s.t('إتمام الطلب', 'Checkout')),
                         ),
                       ),
                     ]),

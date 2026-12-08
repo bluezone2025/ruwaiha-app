@@ -141,12 +141,47 @@ class CartState extends ChangeNotifier {
   double subtotal = 0;
   bool loading = false;
 
+  /// The store runs its website's own cart (Booo: options, wrapping and a gift card per piece):
+  /// null until known, then true / false.
+  bool? site;
+
+  /// Wrapping of all pieces (site carts) and the store's wrapping list.
+  double wrapFee = 0;
+  List<Map<String, dynamic>> wraps = [];
+  bool gifting = false;
+
   int get count => items.fold(0, (s, i) => s + asInt(i['quantity']));
+
+  /// A site cart line in the shape the screens read (product inside, line total).
+  static Map<String, dynamic> _line(Map<String, dynamic> m) => {
+        ...m,
+        'producttotal': m['total'],
+        'product': {'id': m['product_id'], 'title_ar': m['title_ar'], 'title_en': m['title_en'], 'image_url': m['image'], 'image': m['image']},
+      };
+
+  Future<bool> _siteCart() async {
+    if (site == false) return false;
+    try {
+      final r = await api.get('/booo/cart');
+      site = true;
+      items = asList(dig(r, ['data', 'items'])).map(_line).toList();
+      subtotal = asDouble(dig(r, ['data', 'subtotal']));
+      wrapFee = asDouble(dig(r, ['data', 'wrap_fee']));
+      wraps = asList(dig(r, ['data', 'wraps']));
+      gifting = dig(r, ['data', 'gifting']) == true;
+      return true;
+    } on ApiException catch (e) {
+      if (e.status == 404) site = false;
+      if (site == true) rethrow;
+      return false;
+    }
+  }
 
   Future<void> refresh() async {
     loading = true;
     notifyListeners();
     try {
+      if (await _siteCart()) return;
       final r = await api.get('/cart');
       items = asList(dig(r, ['data', 'items']));
       subtotal = asDouble(dig(r, ['data', 'subtotal']));
@@ -158,7 +193,26 @@ class CartState extends ChangeNotifier {
   }
 
   /// Returns the store's message (e.g. "added to cart"); throws ApiException when refused (stock, colour...).
-  Future<String> add(int productId, {int quantity = 1, int? colorId}) async {
+  /// [variantId] is the chosen option (e.g. a colour) and [pieces] the wrapping / gift card of each piece
+  /// (site carts only).
+  Future<String> add(int productId, {int quantity = 1, int? colorId, int? variantId, List<Map<String, dynamic>>? pieces}) async {
+    if (site != false) {
+      try {
+        final r = await api.post('/booo/cart/add', body: {
+          'product_id': productId,
+          'quantity': quantity,
+          if (colorId != null) 'color': colorId,
+          if (variantId != null) 'variant_id': variantId,
+          if (pieces != null && pieces.isNotEmpty) 'items': pieces,
+        });
+        site = true;
+        await refresh();
+        return '${r is Map ? r['message'] ?? '' : ''}';
+      } on ApiException catch (e) {
+        if (e.status != 404) rethrow;
+        site = false;
+      }
+    }
     final r = await api.post('/cart/add', body: {
       'product_id': productId,
       'quantity': quantity,
@@ -166,6 +220,12 @@ class CartState extends ChangeNotifier {
     });
     await refresh();
     return '${r is Map ? r['message'] ?? '' : ''}';
+  }
+
+  /// Saves the wrapping and gift card of each piece of one line (site carts).
+  Future<void> savePieces(int cartId, List<Map<String, dynamic>> pieces) async {
+    await api.post('/booo/cart/$cartId/pieces', body: {'items': pieces});
+    await refresh();
   }
 
   Future<void> change(int cartId, bool plus) async {
@@ -187,7 +247,8 @@ class CartState extends ChangeNotifier {
       if (pid <= 0 || qty <= 0) continue;
       final color = asInt(it['color_id']);
       try {
-        await api.post('/cart/add', body: {'product_id': pid, 'quantity': qty, if (color > 0) 'color_id': color});
+        final variant = asInt(it['variant_id']);
+        await add(pid, quantity: qty, colorId: color > 0 ? color : null, variantId: variant > 0 ? variant : null);
         await api.delete('/cart/${asInt(it['id'])}', asGuest: true);
       } catch (_) {}
     }
@@ -207,6 +268,7 @@ class CartState extends ChangeNotifier {
   void clearLocal() {
     items = [];
     subtotal = 0;
+    wrapFee = 0;
     notifyListeners();
   }
 }
