@@ -157,6 +157,9 @@ class CartState extends ChangeNotifier {
   /// null until known, then true / false.
   bool? site;
 
+  /// The same, for code that has no BuildContext (form fields of the sign in pages).
+  static bool siteKnown = false;
+
   /// Wrapping of all pieces (site carts) and the store's wrapping list.
   double wrapFee = 0;
   List<Map<String, dynamic>> wraps = [];
@@ -182,6 +185,7 @@ class CartState extends ChangeNotifier {
     try {
       final r = await api.get('/booo/cart');
       site = true;
+      siteKnown = true;
       items = asList(dig(r, ['data', 'items'])).map(_line).toList();
       subtotal = asDouble(dig(r, ['data', 'subtotal']));
       wrapFee = asDouble(dig(r, ['data', 'wrap_fee']));

@@ -7,6 +7,8 @@ import 'package:provider/provider.dart';
 
 import '../api/api_client.dart';
 import '../app_config.dart';
+import '../booo/header.dart';
+import '../booo/kit.dart';
 import '../config.dart';
 import '../fonts.dart';
 import '../state/app_state.dart';
@@ -23,6 +25,30 @@ class _AuthShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (BK.live(context)) {
+      // the Booo website: one white card with the logo, the title and a line under it
+      final s = context.watch<AppState>();
+      final logo = BzApp.instance.logo.isNotEmpty ? BzApp.instance.logo : s.logoUrl;
+      return Scaffold(
+        backgroundColor: Colors.white,
+        appBar: const PreferredSize(preferredSize: Size.fromHeight(64), child: BoooBar(back: true)),
+        body: ListView(padding: const EdgeInsets.fromLTRB(16, 32, 16, 32), children: [
+          Container(
+            padding: const EdgeInsets.all(28),
+            decoration: BK.box(),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (logo.isNotEmpty) Center(child: SizedBox(height: 44, width: 120, child: NetImage(logo, fit: BoxFit.contain))),
+              const SizedBox(height: 10),
+              Text(title, textAlign: TextAlign.center, style: BK.t(BK.xl, w: FontWeight.w900)),
+              const SizedBox(height: 6),
+              Text(subtitle, textAlign: TextAlign.center, style: BK.t(BK.sm, color: BK.mute, w: FontWeight.w600)),
+              const SizedBox(height: 24),
+              ...children,
+            ]),
+          ),
+        ]),
+      );
+    }
     final top = MediaQuery.of(context).padding.top;
     return Scaffold(
       backgroundColor: RColors.sandSoft,
@@ -97,7 +123,9 @@ class AppFontsLabel {
   static const TextStyle style = TextStyle(color: Color(0xB3F7F3EE), fontSize: 11, fontWeight: FontWeight.w400, letterSpacing: 5);
 }
 
-InputDecoration _input(String label, IconData icon, {Widget? suffix}) => InputDecoration(
+InputDecoration _input(String label, IconData icon, {Widget? suffix}) => CartState.siteKnown
+    ? boooInput('').copyWith(labelText: label, labelStyle: BK.t(BK.sm, color: BK.mute, w: FontWeight.w700), suffixIcon: suffix)
+    : InputDecoration(
       labelText: label,
       prefixIcon: Icon(icon, color: RColors.muted, size: 21),
       suffixIcon: suffix,
@@ -111,7 +139,12 @@ InputDecoration _input(String label, IconData icon, {Widget? suffix}) => InputDe
       focusedErrorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: RColors.sale, width: 1.3)),
     );
 
-Widget _submit({required String label, required bool busy, required VoidCallback onTap}) => SizedBox(
+Widget _submit({required String label, required bool busy, required VoidCallback onTap}) => CartState.siteKnown
+    ? BoooButton(
+        onTap: busy ? null : onTap,
+        child: busy ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: BK.ink)) : Text(label),
+      )
+    : SizedBox(
       height: 56,
       child: ElevatedButton(
         onPressed: busy ? null : onTap,
@@ -171,9 +204,12 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
+    final booo = BK.live(context);
     return _AuthShell(
-      title: s.t('أهلاً بعودتك', 'Welcome back'),
-      subtitle: s.t('سجّل الدخول لمتابعة طلباتك ومفضلتك.', 'Sign in to follow your orders and favourites.'),
+      title: booo ? s.t('تسجيل الدخول', 'Sign in') : s.t('أهلاً بعودتك', 'Welcome back'),
+      subtitle: booo
+          ? s.t('أهلاً بعودتك إلى عالم بووو لألعاب الأطفال', 'Welcome back to the booo world of toys')
+          : s.t('سجّل الدخول لمتابعة طلباتك ومفضلتك.', 'Sign in to follow your orders and favourites.'),
       children: [
         Form(
           key: form,
@@ -184,8 +220,11 @@ class _LoginScreenState extends State<LoginScreen> {
                 keyboardType: TextInputType.emailAddress,
                 textInputAction: TextInputAction.next,
                 autofillHints: const [AutofillHints.email],
-                decoration: _input(s.t('البريد الإلكتروني', 'Email'), Icons.alternate_email_rounded),
-                validator: (v) => (v ?? '').contains('@') ? null : s.t('أدخل بريدًا إلكترونيًا صحيحًا', 'Enter a valid email'),
+                // the Booo website signs in with the phone number or the email
+                decoration: _input(booo ? s.t('رقم الهاتف أو البريد الإلكتروني *', 'Phone number or email *') : s.t('البريد الإلكتروني', 'Email'), Icons.alternate_email_rounded),
+                validator: (v) => booo
+                    ? ((v ?? '').trim().isEmpty ? s.t('مطلوب', 'Required') : null)
+                    : ((v ?? '').contains('@') ? null : s.t('أدخل بريدًا إلكترونيًا صحيحًا', 'Enter a valid email')),
               ),
               const SizedBox(height: 14),
               TextFormField(
@@ -211,12 +250,26 @@ class _LoginScreenState extends State<LoginScreen> {
           alignment: AlignmentDirectional.centerEnd,
           child: TextButton(
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ForgotPasswordScreen(email: email.text.trim()))),
-            child: Text(s.t('نسيت كلمة المرور؟', 'Forgot password?'), style: const TextStyle(color: RColors.brown, fontWeight: FontWeight.w500, fontSize: 13)),
+            child: Text(s.t('نسيت كلمة المرور؟', 'Forgot password?'), style: booo ? BK.t(BK.xs, color: BK.mute) : const TextStyle(color: RColors.brown, fontWeight: FontWeight.w500, fontSize: 13)),
           ),
         ),
         const SizedBox(height: 6),
-        _submit(label: s.t('تسجيل الدخول', 'Sign in'), busy: busy, onTap: submit),
+        _submit(label: booo ? s.t('دخول إلى حسابي', 'Sign in to my account') : s.t('تسجيل الدخول', 'Sign in'), busy: busy, onTap: submit),
         const SizedBox(height: 20),
+        if (booo)
+          Center(
+            child: GestureDetector(
+              onTap: () async {
+                final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => const RegisterScreen()));
+                if (ok == true && context.mounted) Navigator.of(context).pop(true);
+              },
+              child: Text.rich(TextSpan(style: BK.t(BK.xs, color: BK.mute), children: [
+                TextSpan(text: '${s.t('ليس لديك حساب؟', 'No account yet?')} '),
+                TextSpan(text: s.t('إنشاء حساب جديد', 'Create a new account'), style: BK.t(BK.xs, w: FontWeight.w900)),
+              ])),
+            ),
+          ),
+        if (!booo) ...[
         Row(children: [
           const Expanded(child: Divider(color: RColors.line)),
           Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text(s.t('جديد في رويحه؟', 'New to Ruwaiha?'), style: const TextStyle(color: RColors.muted, fontSize: 12.5))),
@@ -234,6 +287,7 @@ class _LoginScreenState extends State<LoginScreen> {
             child: Text(s.t('إنشاء حساب جديد', 'Create a new account')),
           ),
         ),
+        ],
       ],
     );
   }
@@ -284,9 +338,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
+    final booo = BK.live(context);
     return _AuthShell(
-      title: s.t('حساب جديد', 'New account'),
-      subtitle: s.t('أنشئ حسابك لتتبّع طلباتك وتحفظ عطورك المفضلة.', 'Create your account to track orders and save favourites.'),
+      title: booo ? s.t('إنشاء حساب جديد', 'Create a new account') : s.t('حساب جديد', 'New account'),
+      subtitle: booo
+          ? s.t('انضم لعائلة بووو وتابع طلباتك وعناوينك بسهولة', 'Join the booo family and follow your orders and addresses easily')
+          : s.t('أنشئ حسابك لتتبّع طلباتك وتحفظ عطورك المفضلة.', 'Create your account to track orders and save favourites.'),
       children: [
         Form(
           key: form,
@@ -314,7 +371,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 keyboardType: TextInputType.phone,
                 textInputAction: TextInputAction.next,
                 autofillHints: const [AutofillHints.telephoneNumber],
-                decoration: _input(s.t('رقم الهاتف', 'Phone'), Icons.phone_iphone_rounded),
+                decoration: _input(booo ? s.t('رقم الهاتف *', 'Phone number *') : s.t('رقم الهاتف', 'Phone'), Icons.phone_iphone_rounded),
+                // the Booo website asks for the phone (customers also sign in with it)
+                validator: (v) => booo && (v ?? '').replaceAll(RegExp(r'[^0-9]'), '').length < 8 ? s.t('أدخل رقم هاتف صحيح', 'Enter a valid phone number') : null,
               ),
               const SizedBox(height: 14),
               TextFormField(
@@ -340,10 +399,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
         _submit(label: s.t('إنشاء الحساب', 'Create account'), busy: busy, onTap: submit),
         const SizedBox(height: 12),
         Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Text(s.t('لديك حساب؟', 'Have an account?'), style: const TextStyle(color: RColors.muted, fontSize: 13)),
+          Text(booo ? s.t('لديك حساب بالفعل؟', 'Already have an account?') : s.t('لديك حساب؟', 'Have an account?'), style: booo ? BK.t(BK.xs, color: BK.mute) : const TextStyle(color: RColors.muted, fontSize: 13)),
           TextButton(
             onPressed: () => Navigator.of(context).maybePop(),
-            child: Text(s.t('تسجيل الدخول', 'Sign in'), style: const TextStyle(color: RColors.brown, fontWeight: FontWeight.w500, fontSize: 13)),
+            child: Text(s.t('تسجيل الدخول', 'Sign in'), style: booo ? BK.t(BK.xs, w: FontWeight.w900) : const TextStyle(color: RColors.brown, fontWeight: FontWeight.w500, fontSize: 13)),
           ),
         ]),
       ],
@@ -435,9 +494,12 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
+    final booo = BK.live(context);
     return _AuthShell(
-      title: s.t('استعادة كلمة المرور', 'Reset password'),
-      subtitle: s.t('أدخل بريدك الإلكتروني وسنرسل لك رابطًا لتعيين كلمة مرور جديدة.', 'Enter your email and we will send you a link to set a new password.'),
+      title: booo ? s.t('نسيت كلمة المرور', 'Forgot your password') : s.t('استعادة كلمة المرور', 'Reset password'),
+      subtitle: booo
+          ? s.t('اكتب بريدك الإلكتروني وسنرسل إليك رابط تغيير كلمة المرور', 'Type your email and we will send you a link to change your password')
+          : s.t('أدخل بريدك الإلكتروني وسنرسل لك رابطًا لتعيين كلمة مرور جديدة.', 'Enter your email and we will send you a link to set a new password.'),
       children: [
         AnimatedSwitcher(
           duration: const Duration(milliseconds: 350),
