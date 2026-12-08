@@ -27,6 +27,13 @@ String _raw(Product p, String k) {
   return v == 'null' ? '' : v;
 }
 
+/// Who the toy is for, as the website names it (Booo «booo_audience»: girls / boys / baby / unisex).
+String _audience(Product p, bool ar) {
+  const m = {'girls': ('بنات', 'Girls'), 'boys': ('أولاد', 'Boys'), 'baby': ('بيبي', 'Baby'), 'unisex': ('للجنسين', 'Unisex')};
+  final v = m[_raw(p, 'booo_audience').toLowerCase()];
+  return v == null ? '' : (ar ? v.$1 : v.$2);
+}
+
 /// Most pieces of one product in one order (Booo «booo_max_per_order»), 0 = no limit.
 int _maxPer(Product p) => asInt(p.raw['booo_max_per_order']);
 
@@ -49,6 +56,58 @@ class _ProductScreenState extends State<ProductScreen> {
   bool adding = false;
   final galleryKey = GlobalKey();
 
+  /// The website's choices for this product: options (e.g. colour) and their combinations with each
+  /// one's price and stock; the wrapping list and gift cards (Booo).
+  List<Map<String, dynamic>> options = [], variants = [], wraps = [];
+  bool gifting = false;
+  final Map<int, int> picked = {};
+  final List<int> wrapIds = [];
+  final List<bool> gifts = [];
+  final List<TextEditingController> msgs = [];
+
+  Map<String, dynamic>? get variant {
+    if (options.isEmpty || picked.length < options.length) return null;
+    final want = picked.values.toSet();
+    for (final v in variants) {
+      final ids = v['values'] is List ? (v['values'] as List).map(asInt).toSet() : <int>{};
+      if (ids.length == want.length && ids.containsAll(want)) return v;
+    }
+    return null;
+  }
+
+  double unitPrice(Product prod) => variant != null ? asDouble(variant!['payable']) : prod.finalPrice;
+  int stockOf(Product prod) => variant != null ? asInt(variant!['quantity']) : prod.quantity;
+  double get wrapsTotal {
+    double t = 0;
+    for (final id in wrapIds) {
+      final w = wraps.firstWhere((x) => asInt(x['id']) == id, orElse: () => {});
+      t += asDouble(w['price']);
+    }
+    return t;
+  }
+
+  /// One wrapping / gift choice per piece, as many as the quantity.
+  void syncPieces() {
+    while (wrapIds.length < qty) {
+      wrapIds.add(0);
+      gifts.add(false);
+      msgs.add(TextEditingController());
+    }
+    while (wrapIds.length > qty) {
+      wrapIds.removeLast();
+      gifts.removeLast();
+      msgs.removeLast().dispose();
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final c in msgs) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -66,6 +125,10 @@ class _ProductScreenState extends State<ProductScreen> {
       final m = dig(r, ['data', 'product']);
       if (m is Map) p = Product(Map<String, dynamic>.from(m));
       related = asList(dig(r, ['data', 'relatedProducts'])).map(Product.new).where((x) => x.id != widget.productId).toList();
+      options = asList(dig(r, ['data', 'options']));
+      variants = asList(dig(r, ['data', 'variants']));
+      wraps = asList(dig(r, ['data', 'wraps']));
+      gifting = dig(r, ['data', 'gifting']) == true;
     } on ApiException catch (e) {
       error = e.message;
     } catch (_) {
@@ -81,10 +144,23 @@ class _ProductScreenState extends State<ProductScreen> {
       toast(context, s.t('اختر اللون أولًا', 'Choose a colour first'), error: true);
       return;
     }
+    if (options.isNotEmpty && variant == null) {
+      final miss = options.firstWhere((o) => !picked.containsKey(asInt(o['id'])), orElse: () => options.first);
+      toast(context, s.t('اختر ${miss['name_ar']}', 'Choose the ${miss['name_en']}'), error: true);
+      return;
+    }
+    if (variant != null && asInt(variant!['quantity']) < qty) {
+      toast(context, s.t('متبقٍ ${asInt(variant!['quantity'])} فقط من هذا الاختيار', 'Only ${asInt(variant!['quantity'])} left of this choice'), error: true);
+      return;
+    }
+    syncPieces();
+    final pieces = wraps.isNotEmpty || gifting
+        ? [for (int i = 0; i < qty; i++) {'wrap_id': wrapIds[i], 'is_gift': gifts[i] ? 1 : 0, if (gifts[i]) 'gift_message': msgs[i].text.trim()}]
+        : null;
     setState(() => adding = true);
     try {
       final from = CartFx.rectOf(galleryKey.currentContext);
-      await context.read<CartState>().add(prod.id, quantity: qty, colorId: colorId);
+      await context.read<CartState>().add(prod.id, quantity: qty, colorId: colorId, variantId: variant == null ? null : asInt(variant!['id']), pieces: pieces);
       if (!mounted) return;
       if (thenCart) {
         Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CartScreen()));
@@ -101,6 +177,24 @@ class _ProductScreenState extends State<ProductScreen> {
     if (mounted) setState(() => adding = false);
   }
 
+  /// A folding box like the website's «التغليف» / «الإهداء».
+  Widget _choiceBox({required String icon, required String title, required String sub, required Widget child}) {
+    return Container(
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: RColors.line)),
+      child: Theme(
+        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          tilePadding: const EdgeInsets.symmetric(horizontal: 12),
+          childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+          leading: Text(icon, style: const TextStyle(fontSize: 22)),
+          title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: RColors.ink)),
+          subtitle: Text(sub, style: const TextStyle(color: RColors.muted, fontSize: 11.5)),
+          children: [child],
+        ),
+      ),
+    );
+  }
+
   /// The website's detail table: SKU, age group, section.
   List<MapEntry<String, String>> _specs(Product prod, AppState s) {
     if (_pt('about', s.ar).isEmpty && _pt('note', s.ar).isEmpty) return const [];   // only for designs copied from such a site
@@ -108,7 +202,10 @@ class _ProductScreenState extends State<ProductScreen> {
     return [
       if (_raw(prod, 'sku').isNotEmpty) MapEntry(s.t('رمز المنتج', 'SKU'), _raw(prod, 'sku')),
       if (age.isNotEmpty) MapEntry(s.t('الفئة العمرية', 'Age group'), age),
-      if (prod.categoryTitle(s.ar).isNotEmpty) MapEntry(s.t('الفئة', 'Category'), prod.categoryTitle(s.ar)),
+      if (_audience(prod, s.ar).isNotEmpty)
+        MapEntry(s.t('الفئة', 'Category'), _audience(prod, s.ar))
+      else if (prod.categoryTitle(s.ar).isNotEmpty)
+        MapEntry(s.t('الفئة', 'Category'), prod.categoryTitle(s.ar)),
     ];
   }
 
@@ -140,6 +237,7 @@ class _ProductScreenState extends State<ProductScreen> {
         body: loading ? const GridSkeleton(count: 2) : ErrorRetry(error == null || error == 'x' ? s.t('تعذر تحميل المنتج', 'Could not load the product') : error!, load),
       );
     }
+    syncPieces();
     final gallery = prod.gallery.isEmpty ? [''] : prod.gallery;
     final fav = s.signedIn && wish.has(prod.id);
     final notes = prod.notes(s.ar);
@@ -247,11 +345,12 @@ class _ProductScreenState extends State<ProductScreen> {
                       ),
                       const SizedBox(width: 6),
                     ],
-                    if (prod.categoryTitle(s.ar).isNotEmpty)
+                    if (_audience(prod, s.ar).isNotEmpty || prod.categoryTitle(s.ar).isNotEmpty)
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                         decoration: BoxDecoration(color: const Color(0x0F6B1024), borderRadius: BorderRadius.circular(20)),
-                        child: Text(prod.categoryTitle(s.ar), style: const TextStyle(color: RColors.brown, fontWeight: FontWeight.w500, fontSize: 11.5)),
+                        child: Text(_audience(prod, s.ar).isNotEmpty ? _audience(prod, s.ar) : prod.categoryTitle(s.ar),
+                            style: const TextStyle(color: RColors.brown, fontWeight: FontWeight.w500, fontSize: 11.5)),
                       ),
                     const Spacer(),
                     _StockPill(prod),
@@ -259,7 +358,16 @@ class _ProductScreenState extends State<ProductScreen> {
                   const SizedBox(height: 12),
                   Text(prod.title(s.ar), style: TX.display.copyWith(color: RColors.ink)),
                   const SizedBox(height: 10),
-                  PriceText(prod, size: 21),
+                  if (variant == null)
+                    PriceText(prod, size: 21)
+                  else
+                    Row(children: [
+                      Text(money(asDouble(variant!['payable']), s.ar), style: TX.price.copyWith(fontSize: 21, color: RColors.ink)),
+                      if (asDouble(variant!['payable']) < asDouble(variant!['price'])) ...[
+                        const SizedBox(width: 8),
+                        Text(money(asDouble(variant!['price']), s.ar), style: const TextStyle(color: RColors.muted, fontSize: 14, decoration: TextDecoration.lineThrough)),
+                      ],
+                    ]),
                   if (_raw(prod, 'sku').isNotEmpty) ...[
                     const SizedBox(height: 8),
                     Text('${s.t('رمز المنتج', 'SKU')}: ${_raw(prod, 'sku')}', style: const TextStyle(color: RColors.muted, fontSize: 12)),
@@ -286,6 +394,46 @@ class _ProductScreenState extends State<ProductScreen> {
                         Expanded(child: Text(_pt('note', s.ar), style: const TextStyle(color: RColors.ink, fontWeight: FontWeight.w600, fontSize: 12.5))),
                       ]),
                     ),
+                  ],
+                  for (final o in options) ...[
+                    const SizedBox(height: 20),
+                    _Label('${s.ar ? o['name_ar'] : o['name_en']}:'),
+                    const SizedBox(height: 10),
+                    Wrap(spacing: 8, runSpacing: 8, children: [
+                      for (final v in asList(o['values']))
+                        Builder(builder: (_) {
+                          final oid = asInt(o['id']), vid = asInt(v['id']);
+                          final on = picked[oid] == vid;
+                          final hex = '${v['hex'] ?? ''}'.replaceAll('#', '');
+                          return Pressable(
+                            onTap: () => setState(() => on ? picked.remove(oid) : picked[oid] = vid),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 200),
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: on ? const Color(0x0F6B1024) : Colors.white,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: on ? RColors.brown : RColors.line, width: on ? 1.4 : 1),
+                              ),
+                              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                if (o['color'] == true && RegExp(r'^[0-9a-fA-F]{6}$').hasMatch(hex)) ...[
+                                  Container(width: 14, height: 14, decoration: BoxDecoration(color: Color(int.parse('FF$hex', radix: 16)), shape: BoxShape.circle, border: Border.all(color: RColors.line))),
+                                  const SizedBox(width: 6),
+                                ],
+                                Text('${s.ar ? v['value_ar'] : v['value_en']}', style: TextStyle(fontSize: 13, fontWeight: on ? FontWeight.w600 : FontWeight.w400, color: on ? RColors.brown : RColors.ink)),
+                              ]),
+                            ),
+                          );
+                        }),
+                    ]),
+                    if (!picked.containsKey(asInt(o['id']))) ...[
+                      const SizedBox(height: 6),
+                      Text(s.t('اختر ${o['name_ar']}', 'Choose the ${o['name_en']}'), style: const TextStyle(color: RColors.muted, fontSize: 11.5)),
+                    ],
+                  ],
+                  if (variant != null && asInt(variant!['quantity']) <= 0) ...[
+                    const SizedBox(height: 8),
+                    Text(s.t('هذا الاختيار غير متوفر حالياً', 'This choice is out of stock'), style: const TextStyle(color: RColors.sale, fontWeight: FontWeight.w600, fontSize: 12.5)),
                   ],
                   if (colors.isNotEmpty) ...[
                     const SizedBox(height: 22),
@@ -320,6 +468,60 @@ class _ProductScreenState extends State<ProductScreen> {
                     _Label(_pt('about', s.ar).isNotEmpty ? _pt('about', s.ar) : s.t('الوصف', 'Description')),
                     const SizedBox(height: 8),
                     Text(prod.details(s.ar), style: TX.body.copyWith(color: RColors.text)),
+                  ],
+                  if (wraps.length > 1) ...[
+                    const SizedBox(height: 18),
+                    _choiceBox(
+                      icon: '🎀',
+                      title: s.t('التغليف', 'Wrapping'),
+                      sub: s.t('اختر تغليفاً خاصاً لكل قطعة — اختياري', 'Pick a wrapping for each piece — optional'),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        for (int i = 0; i < qty && i < wrapIds.length; i++) ...[
+                          if (qty > 1) Padding(padding: const EdgeInsets.only(top: 6, bottom: 4), child: Text(s.t('القطعة ${i + 1}', 'Piece ${i + 1}'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5))),
+                          Wrap(spacing: 8, runSpacing: 8, children: [
+                            for (final w in wraps)
+                              ChoiceChip(
+                                selected: wrapIds[i] == asInt(w['id']),
+                                onSelected: (_) => setState(() => wrapIds[i] = asInt(w['id'])),
+                                label: Text('${w['name']}  ${asDouble(w['price']) > 0 ? '+${money(asDouble(w['price']), s.ar)}' : s.t('مجاناً', 'Free')}', style: const TextStyle(fontSize: 12.5)),
+                              ),
+                          ]),
+                        ],
+                      ]),
+                    ),
+                  ],
+                  if (gifting) ...[
+                    const SizedBox(height: 10),
+                    _choiceBox(
+                      icon: '💌',
+                      title: s.t('الإهداء', 'Gift card'),
+                      sub: s.t('بطاقة إهداء بنصك لكل قطعة — اختياري', 'A gift card with your words for each piece — optional'),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        for (int i = 0; i < qty && i < gifts.length; i++) ...[
+                          CheckboxListTile(
+                            contentPadding: EdgeInsets.zero,
+                            dense: true,
+                            value: gifts[i],
+                            onChanged: (v) => setState(() => gifts[i] = v == true),
+                            title: Text(qty > 1 ? s.t('أرسل القطعة ${i + 1} كهدية', 'Send piece ${i + 1} as a gift') : s.t('أرسل هذه اللعبة كهدية', 'Send this as a gift'),
+                                style: const TextStyle(fontSize: 13)),
+                          ),
+                          if (gifts[i])
+                            TextField(
+                              controller: msgs[i],
+                              maxLength: 200,
+                              maxLines: 3,
+                              decoration: InputDecoration(
+                                hintText: s.t('اكتب الرسالة التي ستُطبع على بطاقة الإهداء…', 'The words printed on the gift card…'),
+                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                                isDense: true,
+                              ),
+                            ),
+                        ],
+                        Text(s.t('تُكمل اسم المُهدى إليه ورقمه وعنوان التوصيل في صفحة إتمام الطلب.', 'The recipient\'s name, phone and address are filled in at checkout.'),
+                            style: const TextStyle(color: RColors.muted, fontSize: 11.5)),
+                      ]),
+                    ),
                   ],
                   if (_specs(prod, s).isNotEmpty) ...[
                     const SizedBox(height: 20),
@@ -399,7 +601,7 @@ class _ProductScreenState extends State<ProductScreen> {
                     QtyStepper(
                       value: qty,
                       onMinus: qty > 1 ? () => setState(() => qty--) : null,
-                      onPlus: qty < prod.quantity && (_maxPer(prod) <= 0 || qty < _maxPer(prod)) ? () => setState(() => qty++) : null,
+                      onPlus: qty < stockOf(prod) && (_maxPer(prod) <= 0 || qty < _maxPer(prod)) ? () => setState(() => qty++) : null,
                     ),
                     const SizedBox(width: 10),
                     Expanded(
@@ -410,7 +612,7 @@ class _ProductScreenState extends State<ProductScreen> {
                             ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                             : const Icon(Icons.shopping_bag_outlined, size: 20),
                         label: Text(_pt('about', s.ar).isNotEmpty || _pt('note', s.ar).isNotEmpty
-                            ? '${s.t('أضف للسلة', 'Add to bag')} • ${money(prod.finalPrice * qty, s.ar)}'
+                            ? '${s.t('أضف للسلة', 'Add to bag')} • ${money(unitPrice(prod) * qty + wrapsTotal, s.ar)}'
                             : s.t('أضف للسلة', 'Add to bag')),
                       ),
                     ),
