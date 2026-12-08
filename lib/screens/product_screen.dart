@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../api/api_client.dart';
 import '../api/models.dart';
 import '../app_config.dart';
+import '../booo/kit.dart';
 import '../config.dart';
 import '../fonts.dart';
 import '../state/app_state.dart';
@@ -177,6 +178,497 @@ class _ProductScreenState extends State<ProductScreen> {
     if (mounted) setState(() => adding = false);
   }
 
+  // ------------------------------------------------------------------ Booo website product page
+
+  /// The Booo website's product page (templates/booo/front/pages/product.blade.php), piece by piece.
+  Widget _booo(BuildContext context, Product prod, AppState s) {
+    final wish = context.watch<WishlistState>();
+    final fav = s.signedIn && wish.has(prod.id);
+    final gallery = prod.gallery.isEmpty ? [''] : prod.gallery;
+    final v = variant;
+    final price = unitPrice(prod);
+    final old = v != null ? (asDouble(v['payable']) < asDouble(v['price']) ? asDouble(v['price']) : 0.0) : (prod.hasDiscount ? prod.price : 0.0);
+    final disc = old > 0 ? ((1 - price / old) * 100).round() : 0;
+    final age = _raw(prod, s.ar ? 'booo_age_label_ar' : 'booo_age_label_en').isNotEmpty ? _raw(prod, s.ar ? 'booo_age_label_ar' : 'booo_age_label_en') : _raw(prod, 'booo_age_label_ar');
+    final aud = _audience(prod, s.ar);
+    final crumb = aud.isNotEmpty ? aud : prod.categoryTitle(s.ar);
+    final out = v != null ? asInt(v['quantity']) <= 0 : !prod.inStock;
+    final sku = v != null && '${v['sku'] ?? ''}'.isNotEmpty ? '${v['sku']}' : _raw(prod, 'sku');
+    final highlights = _raw(prod, s.ar ? 'booo_highlights_ar' : 'booo_highlights_en').split(RegExp(r'\r?\n')).map((x) => x.trim()).where((x) => x.isNotEmpty).toList();
+    final shown = v != null && '${v['image'] ?? ''}'.startsWith('http') ? '${v['image']}' : gallery[img.clamp(0, gallery.length - 1)];
+    final rows = <MapEntry<String, String>>[
+      if (sku.isNotEmpty) MapEntry(s.t('رمز المنتج', 'SKU'), sku),
+      if (age.isNotEmpty) MapEntry(s.t('الفئة العمرية', 'Age group'), age),
+      if (crumb.isNotEmpty) MapEntry(s.t('الفئة', 'Category'), crumb),
+    ];
+    final site = '${AppConfig.siteUrl}/${prod.id}/product';
+
+    Widget gap(double h) => SizedBox(height: h);
+    Widget divided(Widget c) => Container(
+          padding: const EdgeInsets.only(top: 12),
+          decoration: const BoxDecoration(border: Border(top: BorderSide(color: BK.line))),
+          child: c,
+        );
+
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: SafeArea(
+        bottom: false,
+        child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 120), children: [
+          // back · Home › audience › title ............ heart
+          Row(children: [
+            BoooCircle(size: 36, onTap: () => Navigator.of(context).maybePop(), child: Text(s.ar ? '›' : '‹', style: BK.t(18, w: FontWeight.w900))),
+            const SizedBox(width: 8),
+            Expanded(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Text.rich(
+                  TextSpan(style: BK.t(BK.sm, color: BK.mute), children: [
+                    TextSpan(text: s.t('الرئيسية', 'Home')),
+                    if (crumb.isNotEmpty) TextSpan(text: '  ›  $crumb'),
+                    const TextSpan(text: '  ›  '),
+                    TextSpan(text: prod.title(s.ar), style: BK.t(BK.sm)),
+                  ]),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            BoooCircle(
+              onTap: () => toggleWish(context, prod.id),
+              child: Icon(fav ? Icons.favorite : Icons.favorite_border, size: 20, color: fav ? BK.ink : BK.mute),
+            ),
+          ]),
+          gap(20),
+          // the picture (opens the full-screen viewer) and the thumbnails
+          GestureDetector(
+            key: galleryKey,
+            onTap: shown.isEmpty ? null : () => openViewer(gallery, img),
+            child: Container(
+              decoration: BK.box(),
+              clipBehavior: Clip.antiAlias,
+              child: AspectRatio(
+                aspectRatio: 1,
+                child: Stack(fit: StackFit.expand, children: [
+                  Hero(tag: 'p-${prod.id}', child: NetImage(shown)),
+                  PositionedDirectional(
+                    bottom: 12,
+                    end: 12,
+                    child: Container(
+                      width: 40,
+                      height: 40,
+                      decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle, boxShadow: BK.pill),
+                      child: const Icon(Icons.zoom_in_rounded, size: 21, color: BK.ink),
+                    ),
+                  ),
+                ]),
+              ),
+            ),
+          ),
+          if (gallery.length > 1) ...[
+            gap(16),
+            Center(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  for (int i = 0; i < gallery.length; i++)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: GestureDetector(
+                        onTap: () => setState(() => img = i),
+                        child: AnimatedScale(
+                          scale: i == img ? 1.05 : 1,
+                          duration: const Duration(milliseconds: 200),
+                          child: Opacity(
+                            opacity: i == img ? 1 : .75,
+                            child: Container(
+                              width: 80,
+                              height: 80,
+                              clipBehavior: Clip.antiAlias,
+                              decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: i == img ? BK.main : BK.line, width: 2)),
+                              child: NetImage(gallery[i]),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ]),
+              ),
+            ),
+          ],
+          gap(24),
+          // badges, title, price, stock
+          if (age.isNotEmpty) Wrap(spacing: 8, children: [BoooPill(age)]),
+          if (age.isNotEmpty) gap(14),
+          Text(prod.title(s.ar), style: BK.t(BK.x2, w: FontWeight.w900, height: 1.3)),
+          gap(14),
+          Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 12, children: [
+            Text(BK.kwd(price, s.ar), style: BK.t(BK.x2, w: FontWeight.w900)),
+            if (old > 0) Text(BK.kwd(old, s.ar), style: BK.t(BK.md, color: BK.mute, deco: TextDecoration.lineThrough)),
+            if (disc > 0) BoooPill('-$disc%', color: BK.yellow),
+          ]),
+          gap(14),
+          Row(children: [
+            Container(width: 10, height: 10, decoration: BoxDecoration(color: out ? BK.yellow : BK.main, shape: BoxShape.circle)),
+            const SizedBox(width: 6),
+            Text(out ? (prod.comingSoon ? s.t('هذا المنتج قريباً', 'Coming soon') : s.t('نفدت الكمية', 'Sold out')) : s.t('متوفر', 'In stock'), style: BK.t(BK.sm)),
+            if (sku.isNotEmpty) ...[
+              Text('  •  ', style: BK.t(BK.sm, color: BK.mute)),
+              Flexible(child: Text('${s.t('رمز المنتج:', 'SKU:')} $sku', style: BK.t(BK.sm, color: BK.mute), overflow: TextOverflow.ellipsis)),
+            ],
+          ]),
+          if (!out && prod.quantity > 0 && prod.quantity <= 3 && v == null) ...[
+            gap(10),
+            Text(s.t('متبقٍ ${prod.quantity} ${prod.quantity == 1 ? 'قطعة' : 'قطع'} فقط، اطلبه الآن قبل نفاده', 'Only ${prod.quantity} left, order it now'), style: BK.t(BK.sm, w: FontWeight.w800)),
+          ],
+          gap(20),
+          // 🚚 same day
+          if (_pt('note', s.ar).isNotEmpty)
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+              child: Row(children: [
+                Container(width: 40, height: 40, alignment: Alignment.center, decoration: const BoxDecoration(color: BK.main, shape: BoxShape.circle), child: const Text('🚚', style: TextStyle(fontSize: 18))),
+                const SizedBox(width: 12),
+                Expanded(child: Text(_pt('note', s.ar), style: BK.t(BK.sm, w: FontWeight.w800))),
+              ]),
+            ),
+          // options (e.g. colour)
+          for (final o in options) ...[
+            gap(16),
+            Text('${s.ar ? o['name_ar'] : o['name_en']}:', style: BK.t(BK.sm, w: FontWeight.w800)),
+            gap(8),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final val in asList(o['values']))
+                Builder(builder: (_) {
+                  final oid = asInt(o['id']), vid = asInt(val['id']);
+                  final on = picked[oid] == vid;
+                  final hex = '${val['hex'] ?? ''}'.replaceAll('#', '');
+                  return GestureDetector(
+                    onTap: () => setState(() => on ? picked.remove(oid) : picked[oid] = vid),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 150),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      decoration: BoxDecoration(color: on ? BK.main : Colors.white, borderRadius: BorderRadius.circular(99), border: Border.all(color: on ? BK.ink : BK.line, width: on ? 1.5 : 1)),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        if (o['color'] == true && RegExp(r'^[0-9a-fA-F]{6}$').hasMatch(hex)) ...[
+                          Container(width: 16, height: 16, decoration: BoxDecoration(color: Color(int.parse('FF$hex', radix: 16)), shape: BoxShape.circle, border: Border.all(color: BK.line))),
+                          const SizedBox(width: 6),
+                        ],
+                        Text('${s.ar ? val['value_ar'] : val['value_en']}', style: BK.t(BK.sm, w: FontWeight.w800)),
+                      ]),
+                    ),
+                  );
+                }),
+            ]),
+            if (!picked.containsKey(asInt(o['id']))) ...[
+              gap(6),
+              Text(s.t('اختر ${o['name_ar']}', 'Choose the ${o['name_en']}'), style: BK.t(BK.xs, color: BK.mute, w: FontWeight.w600)),
+            ],
+          ],
+          if (_maxPer(prod) > 0) ...[
+            gap(12),
+            Text(s.t('الحد الأقصى ${_maxPer(prod)} قطع لكل طلب', 'Up to ${_maxPer(prod)} pieces per order'), style: BK.t(BK.xs, w: FontWeight.w700)),
+          ],
+          if (highlights.isNotEmpty) ...[
+            gap(20),
+            divided(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(s.t('أبرز المميزات', 'Highlights'), style: BK.t(BK.md, w: FontWeight.w900)),
+              gap(12),
+              for (final h in highlights)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(children: [
+                    Container(width: 20, height: 20, alignment: Alignment.center, decoration: const BoxDecoration(color: BK.main, shape: BoxShape.circle), child: Text('✓', style: BK.t(BK.xs, w: FontWeight.w900))),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(h, style: BK.t(BK.sm, color: BK.mute, w: FontWeight.w600))),
+                  ]),
+                ),
+            ])),
+          ],
+          if (prod.details(s.ar).isNotEmpty) ...[
+            gap(20),
+            divided(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(s.t('عن هذه اللعبة', 'About this toy'), style: BK.t(BK.md, w: FontWeight.w900)),
+              gap(8),
+              Text(prod.details(s.ar), style: BK.t(BK.sm, color: BK.mute, w: FontWeight.w600, height: 1.55)),
+            ])),
+          ],
+          if (!out && (wraps.length > 1 || gifting)) ...[
+            gap(20),
+            divided(Column(children: [
+              if (wraps.length > 1) _boooWrap(s),
+              if (wraps.length > 1 && gifting) gap(12),
+              if (gifting) _boooGift(s),
+            ])),
+          ],
+          if (rows.isNotEmpty) ...[
+            gap(20),
+            Container(
+              decoration: BK.box(),
+              clipBehavior: Clip.antiAlias,
+              child: Column(children: [
+                for (int i = 0; i < rows.length; i++)
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(border: i < rows.length - 1 ? const Border(bottom: BorderSide(color: BK.line)) : null),
+                    child: Row(children: [
+                      Expanded(child: Text(rows[i].key, style: BK.t(BK.sm, color: BK.mute))),
+                      Expanded(child: Text(rows[i].value, textAlign: TextAlign.end, style: BK.t(BK.sm, w: FontWeight.w800))),
+                    ]),
+                  ),
+              ]),
+            ),
+          ],
+          if (related.isNotEmpty) ...[
+            gap(48),
+            Text(s.t('ألعاب قد تعجبك أيضاً 🧸', 'You may also like 🧸'), style: BK.t(BK.xl, w: FontWeight.w900)),
+            gap(20),
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: related.take(4).length,
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2, crossAxisSpacing: 16, mainAxisSpacing: 16, mainAxisExtent: (MediaQuery.of(context).size.width - 48) / 2 + 118),
+              itemBuilder: (_, i) => BoooCard(related[i]),
+            ),
+          ],
+        ]),
+      ),
+      // the bar fixed at the bottom on phones: quantity · add • price · share · WhatsApp
+      bottomNavigationBar: Container(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          border: Border(top: BorderSide(color: BK.line)),
+          boxShadow: [BoxShadow(color: Color(0x14000000), blurRadius: 24, offset: Offset(0, -8), spreadRadius: -12)],
+        ),
+        padding: EdgeInsets.fromLTRB(16, 12, 16, MediaQuery.of(context).padding.bottom > 12 ? MediaQuery.of(context).padding.bottom : 12),
+        child: Row(children: [
+          Container(
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(color: BK.main, borderRadius: BorderRadius.circular(16)),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              _qtyBtn('+', out || qty >= stockOf(prod) || (_maxPer(prod) > 0 && qty >= _maxPer(prod)) ? null : () => setState(() => qty++)),
+              SizedBox(width: 40, child: Text('$qty', textAlign: TextAlign.center, style: BK.t(BK.md, w: FontWeight.w900))),
+              _qtyBtn('−', qty > 1 ? () => setState(() => qty--) : null),
+            ]),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: BoooButton(
+              onTap: out || adding ? null : () => add(),
+              child: adding
+                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: BK.ink))
+                  : FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        if (!out) const Icon(Icons.shopping_cart_outlined, size: 20, color: BK.ink),
+                        if (!out) const SizedBox(width: 6),
+                        Text(out ? (prod.comingSoon ? s.t('قريباً', 'Soon') : s.t('نفدت الكمية', 'Sold out')) : '${s.t('أضف', 'Add')}  •  ${BK.kwd(price * qty + wrapsTotal, s.ar)}'),
+                      ]),
+                    ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          BoooCircle(
+            size: 48,
+            radius: 16,
+            onTap: () => launchUrl(Uri.parse('https://wa.me/?text=${Uri.encodeComponent('${prod.title(s.ar)}\n$site')}'), mode: LaunchMode.externalApplication),
+            child: const Icon(Icons.share_outlined, size: 22, color: BK.ink),
+          ),
+          const SizedBox(width: 8),
+          BoooCircle(
+            size: 48,
+            radius: 16,
+            color: BK.main,
+            border: BK.main,
+            onTap: () => launchUrl(Uri.parse(_whatsapp().isNotEmpty
+                    ? 'https://wa.me/${_whatsapp()}?text=${Uri.encodeComponent('${prod.title(s.ar)}\n$site')}'
+                    : 'https://wa.me/?text=${Uri.encodeComponent('${prod.title(s.ar)}\n$site')}'),
+                mode: LaunchMode.externalApplication),
+            child: const Icon(Icons.chat_rounded, size: 22, color: BK.ink),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _qtyBtn(String t, VoidCallback? onTap) => GestureDetector(
+        onTap: onTap,
+        child: Opacity(
+          opacity: onTap == null ? .45 : 1,
+          child: Container(
+            width: 36,
+            height: 36,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), boxShadow: const [BoxShadow(color: Color(0x0D000000), blurRadius: 2, offset: Offset(0, 1))]),
+            child: Text(t, style: BK.t(18, w: FontWeight.w900, height: 1)),
+          ),
+        ),
+      );
+
+  /// One folding box of the site (.bg-acc): a green icon square, title, line, a chip and the arrow.
+  Widget _boooAcc({required String icon, required String title, required String sub, String chip = '', required Widget body}) {
+    return Container(
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: BK.line)),
+      clipBehavior: Clip.antiAlias,
+      child: Theme(
+        data: Theme.of(context).copyWith(dividerColor: Colors.transparent, splashColor: Colors.transparent),
+        child: ExpansionTile(
+          tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          childrenPadding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+          leading: Container(width: 44, height: 44, alignment: Alignment.center, decoration: BoxDecoration(color: BK.main, borderRadius: BorderRadius.circular(14)), child: Text(icon, style: const TextStyle(fontSize: 22))),
+          title: Text(title, style: BK.t(16, w: FontWeight.w900)),
+          subtitle: Text(sub, style: BK.t(12.5, color: BK.mute, w: FontWeight.w600)),
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (chip.isNotEmpty)
+              Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5), decoration: BoxDecoration(color: BK.main, borderRadius: BorderRadius.circular(99)), child: Text(chip, style: BK.t(12, w: FontWeight.w800))),
+            const SizedBox(width: 6),
+            Container(
+              width: 30,
+              height: 30,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle, border: Border.all(color: BK.line)),
+              child: const Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: BK.ink),
+            ),
+          ]),
+          children: [body],
+        ),
+      ),
+    );
+  }
+
+  Widget _pieceHead(int i, String right) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Row(children: [
+          Container(width: 24, height: 24, alignment: Alignment.center, decoration: const BoxDecoration(color: BK.main, shape: BoxShape.circle), child: Text('${i + 1}', style: BK.t(12, w: FontWeight.w900))),
+          const SizedBox(width: 8),
+          Expanded(child: Text(right, style: BK.t(13.5, w: FontWeight.w900))),
+        ]),
+      );
+
+  Widget _boooWrap(AppState s) {
+    const sw = {'pink': BK.pink, 'peri': BK.peri, 'yellow': BK.yellow, 'main': BK.main};
+    final chosen = wrapIds.where((x) => x > 0).length;
+    return _boooAcc(
+      icon: '🎀',
+      title: s.t('التغليف', 'Wrapping'),
+      sub: s.t('اختر تغليفاً خاصاً لكل قطعة — اختياري', 'A special wrapping for each piece — optional'),
+      chip: chosen > 0 ? '$chosen/${wrapIds.length}' : '',
+      body: Column(children: [
+        for (int i = 0; i < wrapIds.length; i++)
+          Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: BK.line)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              _pieceHead(i, wrapIds.length > 1 ? s.t('القطعة ${i + 1}', 'Piece ${i + 1}') : s.t('قطعتك', 'Your piece')),
+              GridView.count(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                crossAxisCount: 4,
+                mainAxisSpacing: 8,
+                crossAxisSpacing: 8,
+                childAspectRatio: .62,
+                children: [
+                  for (final w in wraps)
+                    GestureDetector(
+                      onTap: () => setState(() => wrapIds[i] = asInt(w['id'])),
+                      child: Stack(clipBehavior: Clip.none, children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: wrapIds[i] == asInt(w['id']) ? BK.main : Colors.white,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: wrapIds[i] == asInt(w['id']) ? BK.ink : BK.line, width: 1.5),
+                          ),
+                          child: Column(children: [
+                            Container(
+                              height: 46,
+                              clipBehavior: Clip.antiAlias,
+                              decoration: BoxDecoration(
+                                color: sw['${w['cls']}'] ?? Colors.white,
+                                borderRadius: BorderRadius.circular(10),
+                                border: '${w['cls']}' == 'none' ? Border.all(color: BK.line) : null,
+                              ),
+                              alignment: Alignment.center,
+                              child: '${w['image'] ?? ''}'.startsWith('http')
+                                  ? NetImage('${w['image']}')
+                                  : ('${w['cls']}' == 'none' ? Text('⊘', style: BK.t(20, color: BK.mute)) : const SizedBox()),
+                            ),
+                            const SizedBox(height: 6),
+                            Text('${w['name']}', maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: BK.t(11, w: FontWeight.w800)),
+                            Text(asDouble(w['price']) > 0 ? '+${asDouble(w['price']).toStringAsFixed(3)}' : s.t('مجاناً', 'Free'), style: BK.t(10.5, color: BK.mute)),
+                          ]),
+                        ),
+                        if (wrapIds[i] == asInt(w['id']))
+                          PositionedDirectional(
+                            top: -7,
+                            start: -7,
+                            child: Container(
+                              width: 20,
+                              height: 20,
+                              alignment: Alignment.center,
+                              decoration: const BoxDecoration(color: BK.ink, shape: BoxShape.circle),
+                              child: const Text('✓', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900)),
+                            ),
+                          ),
+                      ]),
+                    ),
+                ],
+              ),
+            ]),
+          ),
+      ]),
+    );
+  }
+
+  Widget _boooGift(AppState s) {
+    final chosen = gifts.where((x) => x).length;
+    return _boooAcc(
+      icon: '💌',
+      title: s.t('الإهداء', 'Gifting'),
+      sub: s.t('بطاقة إهداء بنصك وصورتك لكل قطعة — اختياري', 'A gift card with your words for each piece — optional'),
+      chip: chosen > 0 ? '$chosen/${gifts.length}' : '',
+      body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (int i = 0; i < gifts.length; i++)
+          Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: BK.line)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              _pieceHead(i, gifts.length > 1 ? s.t('القطعة ${i + 1}', 'Piece ${i + 1}') : s.t('قطعتك', 'Your piece')),
+              GestureDetector(
+                onTap: () => setState(() => gifts[i] = !gifts[i]),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: BK.line)),
+                  child: Row(children: [
+                    Icon(gifts[i] ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded, size: 19, color: BK.ink),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(s.t('أرسل هذه اللعبة كهدية', 'Send this toy as a gift'), style: BK.t(13, w: FontWeight.w700))),
+                  ]),
+                ),
+              ),
+              if (gifts[i]) ...[
+                const SizedBox(height: 10),
+                TextField(
+                  controller: msgs[i],
+                  maxLength: 200,
+                  maxLines: 3,
+                  style: BK.t(BK.sm),
+                  decoration: boooInput(s.t('اكتب الرسالة التي ستُطبع على بطاقة الإهداء…', 'The words printed on the gift card…')),
+                ),
+              ],
+            ]),
+          ),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('ℹ️ ', style: TextStyle(fontSize: 12)),
+          Expanded(child: Text(s.t('تُكمل اسم المُهدى إليه ورقمه وعنوان التوصيل في صفحة إتمام الطلب كما هي.', 'You fill in the recipient\'s name, phone and address at checkout.'), style: BK.t(12, color: BK.mute, w: FontWeight.w600))),
+        ]),
+      ]),
+    );
+  }
+
   /// A folding box like the website's «التغليف» / «الإهداء».
   Widget _choiceBox({required String icon, required String title, required String sub, required Widget child}) {
     return Container(
@@ -238,6 +730,7 @@ class _ProductScreenState extends State<ProductScreen> {
       );
     }
     syncPieces();
+    if (BK.on(context)) return _booo(context, prod, s);
     final gallery = prod.gallery.isEmpty ? [''] : prod.gallery;
     final fav = s.signedIn && wish.has(prod.id);
     final notes = prod.notes(s.ar);
