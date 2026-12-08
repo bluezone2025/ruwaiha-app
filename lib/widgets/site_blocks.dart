@@ -93,7 +93,7 @@ void openSiteLink(BuildContext context, String type, String value, {String title
       }
       break;
     case 'categories':
-      nav.push(MaterialPageRoute(builder: (_) => const CategoriesScreen()));
+      nav.push(MaterialPageRoute(builder: (_) => const CategoriesScreen(back: true)));
       return;
     case 'query':
       // one of the website's own lists (e.g. tag=best, audience=girls, section=2)

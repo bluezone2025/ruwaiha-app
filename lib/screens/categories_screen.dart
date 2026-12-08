@@ -12,7 +12,9 @@ import '../widgets/common.dart';
 import '../widgets/effects.dart';
 
 class CategoriesScreen extends StatefulWidget {
-  const CategoriesScreen({super.key});
+  /// Opened from a link (not the tab): shows a back arrow.
+  final bool back;
+  const CategoriesScreen({super.key, this.back = false});
   @override
   State<CategoriesScreen> createState() => _CategoriesScreenState();
 }
@@ -62,7 +64,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     final s = context.watch<AppState>();
     context.watch<BzApp>();
     return Scaffold(
-      appBar: BrandHeader(title: s.t('الأقسام', 'Sections')),
+      appBar: BrandHeader(showBack: widget.back, title: s.t('الأقسام', 'Sections')),
       body: loading
           ? const GridSkeleton()
           : error != null

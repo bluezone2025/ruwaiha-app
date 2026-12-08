@@ -315,7 +315,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   _catTitle(bz, s.ar) ?? s.t('تسوّق حسب المجموعة', 'Shop by collection'),
                   sub: _catText(bz, 'sub', s.ar),
                   link: bz.group('categories')['all'] == true ? s.t('عرض كل الأقسام', 'All sections') : null,
-                  onLink: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CategoriesScreen())),
+                  onLink: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CategoriesScreen(back: true))),
                 ),
               ),
               const SizedBox(height: 16),
