@@ -212,3 +212,43 @@ class BoooCircle extends StatelessWidget {
         ),
       );
 }
+
+
+/// The top of a website page: back circle and «الرئيسية › title», then the big title.
+class BoooPageHead extends StatelessWidget {
+  final String title;
+  final String crumb;
+  const BoooPageHead(this.title, {super.key, this.crumb = ''});
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    return SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            if (Navigator.of(context).canPop()) ...[
+              BoooCircle(size: 36, onTap: () => Navigator.of(context).maybePop(), child: Text(s.ar ? '›' : '‹', style: BK.t(18, w: FontWeight.w900))),
+              const SizedBox(width: 10),
+            ],
+            Expanded(
+              child: Text.rich(
+                TextSpan(style: BK.t(BK.sm, color: BK.mute), children: [
+                  TextSpan(text: s.t('الرئيسية', 'Home')),
+                  if (crumb.isNotEmpty) TextSpan(text: '  ›  $crumb'),
+                  const TextSpan(text: '  ›  '),
+                  TextSpan(text: title, style: BK.t(BK.sm)),
+                ]),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ]),
+          const SizedBox(height: 12),
+          Text(title, style: BK.t(BK.x2, w: FontWeight.w900)),
+        ]),
+      ),
+    );
+  }
+}
