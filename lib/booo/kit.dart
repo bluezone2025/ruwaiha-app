@@ -65,12 +65,14 @@ class BoooButton extends StatelessWidget {
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
           onTap: onTap,
+          // 48 high and as wide as its place (not stretched to the whole screen in a bottom bar)
           child: Container(
             constraints: const BoxConstraints(minHeight: 48),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), boxShadow: BK.pill),
-            alignment: Alignment.center,
-            child: DefaultTextStyle.merge(style: BK.t(BK.base, w: FontWeight.w800), child: child),
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Flexible(child: DefaultTextStyle.merge(style: BK.t(BK.base, w: FontWeight.w800), textAlign: TextAlign.center, child: child)),
+            ]),
           ),
         ),
       ),
