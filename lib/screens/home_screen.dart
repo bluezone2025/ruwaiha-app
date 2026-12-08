@@ -177,8 +177,11 @@ class _HomeScreenState extends State<HomeScreen> {
     // The "products" hero shows the first four new products; other tops leave them to the rows below.
     final rows = bzHero == 'products' ? fresh.skip(4).toList() : [...fresh, ...more];
     final arrivals = rows.take(4).toList();
-    final curated = rows.skip(4).take(4).toList();
-    final extra = rows.skip(8).take(6).toList();
+    // A small store (few products) still fills every row, like its website does: a row that has no
+    // products of its own shows the store's products from the other end.
+    final back = rows.reversed.toList();
+    final curated = rows.length > 4 ? rows.skip(4).take(4).toList() : back.take(4).toList();
+    final extra = rows.length > 8 ? rows.skip(8).take(6).toList() : back.take(6).toList();
     final slider = bz0.opt('sections', 'rows', 'grid') == 'slider';
     String? sec(String k) {
       final g = bz0.group('sections');
