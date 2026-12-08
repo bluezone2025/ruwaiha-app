@@ -102,7 +102,7 @@ class _CategoryProductsScreenState extends State<CategoryProductsScreen> {
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     final name = widget.category?.title(s.ar) ?? title ?? s.t('القسم', 'Section');
-    if (BK.on(context)) return _booo(context, s, name);
+    if (BK.live(context)) return _booo(context, s, name);
     return Scaffold(
       appBar: BrandHeader(showBack: true, title: name),
       body: PagedProducts(

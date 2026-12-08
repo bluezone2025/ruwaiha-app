@@ -25,6 +25,9 @@ class BK {
   /// The store runs the Booo website (known once its cart answered).
   static bool on(BuildContext context) => context.read<CartState>().site == true;
 
+  /// The same, inside build(): the widget is drawn again once the store is known.
+  static bool live(BuildContext context) => context.select<CartState, bool>((c) => c.site == true);
+
   static TextStyle t(double size, {FontWeight w = FontWeight.w700, Color color = ink, double? height, TextDecoration? deco}) =>
       TextStyle(fontSize: size, fontWeight: w, color: color, height: height, decoration: deco);
 

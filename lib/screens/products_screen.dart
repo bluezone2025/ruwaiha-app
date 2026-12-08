@@ -816,7 +816,7 @@ class _PagedProductsState extends State<PagedProducts> {
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     context.watch<BzApp>();
-    if (BK.on(context)) return _booo(context, s);
+    if (BK.live(context)) return _booo(context, s);
     final list = shown;
     if (items.isEmpty && busy) return const GridSkeleton();
     if (items.isEmpty && error != null) return ErrorRetry(error == 'x' ? s.t('تعذر التحميل', 'Could not load') : error!, reset);
@@ -890,7 +890,7 @@ class ProductsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
-    final booo = BK.on(context);
+    final booo = BK.live(context);
     final name = title ?? (booo ? s.t('كل الألعاب', 'All toys') : s.t('كل المنتجات', 'All products'));
     return Scaffold(
       backgroundColor: booo ? Colors.white : null,

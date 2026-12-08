@@ -280,7 +280,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final cart = context.watch<CartState>();
     _sub = cart.subtotal;
     final total = (cart.subtotal - discount + shipping).clamp(0, double.infinity).toDouble() + (site ? cart.wrapFee : 0);
-    if (site && BK.on(context)) return _booo(context, s, cart, total);
+    if (site && BK.live(context)) return _booo(context, s, cart, total);
     return Scaffold(
       appBar: BrandHeader(showBack: true, title: s.t('إتمام الطلب', 'Checkout')),
       body: loading
