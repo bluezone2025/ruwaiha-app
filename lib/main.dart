@@ -7,6 +7,8 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 
 import 'app_config.dart';
+import 'booo/header.dart';
+import 'booo/kit.dart';
 import 'config.dart';
 import 'fonts.dart';
 import 'sim/sim_bridge.dart';
@@ -271,15 +273,58 @@ class _ShellState extends State<Shell> {
       (3, Icons.person_outline, Icons.person, s.t('حسابي', 'Account')),
     ];
     return Scaffold(
-      backgroundColor: tab == 0 ? RD.softCream : RColors.bg,
+      backgroundColor: BK.live(context) ? Colors.white : (tab == 0 ? RD.softCream : RColors.bg),
       // Only the visible tab takes part in photo transitions (the same product can sit in two tabs).
       body: IndexedStack(index: tab, children: [for (int i = 0; i < pages.length; i++) TickerMode(enabled: i == tab, child: HeroMode(enabled: i == tab, child: pages[i]))]),
       bottomNavigationBar: _nav(context, items.where((it) => (it.$1 != 1 || BzApp.instance.nav('collection')) && (it.$1 != 2 || BzApp.instance.nav('wishlist'))).toList()),
     );
   }
 
+  /// The bottom bar in the Booo website's look: white, a thin line, the open tab in a green pill.
+  Widget _boooNav(List<(int, IconData, IconData, String)> items) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: BK.line)),
+        boxShadow: [BoxShadow(color: Color(0x14000000), blurRadius: 24, offset: Offset(0, -8), spreadRadius: -12)],
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+          child: Row(children: [
+            for (final it in items)
+              Expanded(
+                child: Semantics(
+                  button: true,
+                  selected: tab == it.$1,
+                  label: it.$4,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => setTab(it.$1),
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        width: 56,
+                        height: 30,
+                        decoration: BoxDecoration(color: tab == it.$1 ? BK.main : Colors.transparent, borderRadius: BorderRadius.circular(99)),
+                        child: Icon(tab == it.$1 ? it.$3 : it.$2, size: 21, color: tab == it.$1 ? BK.ink : BK.mute),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(it.$4, maxLines: 1, style: BK.t(11.5, w: tab == it.$1 ? FontWeight.w900 : FontWeight.w700, color: tab == it.$1 ? BK.ink : BK.mute)),
+                    ]),
+                  ),
+                ),
+              ),
+          ]),
+        ),
+      ),
+    );
+  }
+
   /// The bottom bar in the shape chosen in App Studio: floating | docked | icons | center.
   Widget _nav(BuildContext context, List<(int, IconData, IconData, String)> items) {
+    if (BK.live(context)) return _boooNav(items);
     final style = BzApp.instance.active ? BzApp.instance.opt('navbar', 'style', 'floating') : 'floating';
     final bg = tab == 0 ? RD.softCream : RColors.bg;
     if (style == 'docked' || style == 'center') {
@@ -431,6 +476,7 @@ class BrandHeader extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (BK.live(context)) return BoooBar(title: title, back: showBack);
     final s = context.watch<AppState>();
     final count = context.watch<CartState>().count;
     final top = MediaQuery.of(context).padding.top;

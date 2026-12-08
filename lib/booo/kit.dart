@@ -3,6 +3,7 @@
 // app's screens look exactly like the site. Used only when the store runs the Booo website (its
 // cart answers at /api/booo/cart); every other store keeps the app's own look.
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
 import '../api/models.dart';
@@ -28,8 +29,17 @@ class BK {
   /// The same, inside build(): the widget is drawn again once the store is known.
   static bool live(BuildContext context) => context.select<CartState, bool>((c) => c.site == true);
 
+  /// Cairo, the website's font (Arabic and English).
+  static final String? font = () {
+    try {
+      return GoogleFonts.cairo().fontFamily;
+    } catch (_) {
+      return null;
+    }
+  }();
+
   static TextStyle t(double size, {FontWeight w = FontWeight.w700, Color color = ink, double? height, TextDecoration? deco}) =>
-      TextStyle(fontSize: size, fontWeight: w, color: color, height: height, decoration: deco);
+      TextStyle(fontFamily: font, fontSize: size, fontWeight: w, color: color, height: height, decoration: deco);
 
   /// .booo-card
   static BoxDecoration box({Color color = white, double r = rCard, Color border = line}) =>
