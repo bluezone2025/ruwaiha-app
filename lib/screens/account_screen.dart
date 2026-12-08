@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../api/api_client.dart';
 import '../api/models.dart';
 import '../app_config.dart';
+import '../booo/invoice.dart';
 import '../booo/kit.dart';
 import '../config.dart';
 import '../fonts.dart';
@@ -678,6 +679,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
+    if (BK.live(context)) return BoooInvoiceScreen(orderId: widget.orderId);
     final o = order;
     return Scaffold(
       appBar: BrandHeader(showBack: true, title: '${s.t('طلب رقم', 'Order')} #${widget.orderId}'),
