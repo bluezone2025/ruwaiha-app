@@ -150,6 +150,12 @@ class CartState extends ChangeNotifier {
   List<Map<String, dynamic>> wraps = [];
   bool gifting = false;
 
+  /// Delivery is free over this (site carts; 0 = no limit), and the discount code typed in the cart,
+  /// handed on to checkout as the website does.
+  double freeOver = 0;
+  String coupon = '';
+  double couponOff = 0;
+
   int get count => items.fold(0, (s, i) => s + asInt(i['quantity']));
 
   /// A site cart line in the shape the screens read (product inside, line total).
@@ -169,6 +175,7 @@ class CartState extends ChangeNotifier {
       wrapFee = asDouble(dig(r, ['data', 'wrap_fee']));
       wraps = asList(dig(r, ['data', 'wraps']));
       gifting = dig(r, ['data', 'gifting']) == true;
+      freeOver = asDouble(dig(r, ['data', 'free_over']));
       return true;
     } on ApiException catch (e) {
       if (e.status == 404) site = false;
@@ -230,6 +237,16 @@ class CartState extends ChangeNotifier {
 
   Future<void> change(int cartId, bool plus) async {
     await api.post('/cart/update', body: {'cart_id': cartId, 'operation': plus ? 'plus' : 'minus'});
+    await refresh();
+  }
+
+  /// Removes every line (the website's «حذف الكل»).
+  Future<void> removeAll() async {
+    for (final it in List<Map<String, dynamic>>.from(items)) {
+      try {
+        await api.delete('/cart/${asInt(it['id'])}');
+      } catch (_) {}
+    }
     await refresh();
   }
 

@@ -53,6 +53,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     phone.text = '${u['phone'] ?? ''}';
     email.text = '${u['email'] ?? ''}';
     load();
+    // the discount code typed in the cart (website's cart) carries on here
+    final code = context.read<CartState>().coupon;
+    if (code.isNotEmpty) {
+      coupon.text = code;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) applyCoupon();
+      });
+    }
   }
 
   @override
