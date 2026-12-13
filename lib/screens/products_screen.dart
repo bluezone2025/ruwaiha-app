@@ -549,7 +549,7 @@ class _PagedProductsState extends State<PagedProducts> {
     var disc = filter.extra['discount'] == '1';
     final done = await showModalBottomSheet<bool>(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: BK.bg,
       useSafeArea: true,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
@@ -566,6 +566,7 @@ class _PagedProductsState extends State<PagedProducts> {
           Padding(
             padding: const EdgeInsets.all(20),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (FilterLook.on('price')) ...[
               Text.rich(TextSpan(style: BK.t(BK.sm, w: FontWeight.w800), children: [
                 TextSpan(text: '${s.t('السعر الأقصى:', 'Max price:')} '),
                 TextSpan(text: '${max.round()} ${s.t('د.ك', 'KWD')}'),
@@ -582,6 +583,7 @@ class _PagedProductsState extends State<PagedProducts> {
                 Text('50 ${s.t('د.ك', 'KWD')}', style: BK.t(BK.xs, color: BK.mute)),
               ]),
               const SizedBox(height: 24),
+              ],
               Text(s.t('الفئة العمرية', 'Age group'), style: BK.t(BK.sm, w: FontWeight.w800)),
               const SizedBox(height: 12),
               GridView.count(
@@ -599,7 +601,7 @@ class _PagedProductsState extends State<PagedProducts> {
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           color: age == a.$1 ? BK.main : Colors.white,
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(BK.r(12)),
                           border: Border.all(color: age == a.$1 ? BK.main : BK.line),
                         ),
                         child: Text(a.$2, style: BK.t(BK.xs, w: FontWeight.w800)),
@@ -607,18 +609,20 @@ class _PagedProductsState extends State<PagedProducts> {
                     ),
                 ],
               ),
+              if (FilterLook.on('sale')) ...[
               const SizedBox(height: 24),
               GestureDetector(
                 onTap: () => set(() => disc = !disc),
                 child: Container(
                   padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: BK.line)),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(BK.r(16)), border: Border.all(color: BK.line)),
                   child: Row(children: [
                     Expanded(child: Text(s.t('المنتجات المخفضة فقط 🏷️', 'Discounted products only 🏷️'), style: BK.t(BK.sm, w: FontWeight.w800))),
                     Icon(disc ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded, color: BK.ink),
                   ]),
                 ),
               ),
+              ],
             ]),
           ),
           Container(
@@ -635,7 +639,7 @@ class _PagedProductsState extends State<PagedProducts> {
                   child: Container(
                     height: 48,
                     alignment: Alignment.center,
-                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: BK.line)),
+                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(BK.r(16)), border: Border.all(color: BK.line)),
                     child: Text(s.t('إعادة ضبط', 'Reset'), style: BK.t(BK.sm)),
                   ),
                 ),
@@ -670,7 +674,7 @@ class _PagedProductsState extends State<PagedProducts> {
     ];
     final v = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: BK.bg,
       useSafeArea: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) => Padding(
@@ -684,7 +688,7 @@ class _PagedProductsState extends State<PagedProducts> {
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 decoration: BoxDecoration(
                   color: (sort ?? '') == o.$1 ? BK.main : Colors.white,
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(BK.r(14)),
                   border: Border.all(color: (sort ?? '') == o.$1 ? BK.main : BK.line, width: 1.5),
                 ),
                 child: Text(o.$2, style: BK.t(BK.sm, w: FontWeight.w800)),
@@ -752,12 +756,13 @@ class _PagedProductsState extends State<PagedProducts> {
               ),
               const SizedBox(height: 12),
               Row(children: [
+                if (FilterLook.style != 'off' && (FilterLook.on('price') || FilterLook.on('sale') || SiteLists.on)) ...[
                 GestureDetector(
                   onTap: () => boooFilters(context),
                   child: Container(
                     height: 44,
                     padding: const EdgeInsets.symmetric(horizontal: 16),
-                    decoration: BoxDecoration(color: BK.main, borderRadius: BorderRadius.circular(16)),
+                    decoration: BoxDecoration(color: BK.main, borderRadius: BorderRadius.circular(BK.r(16))),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       const Icon(Icons.tune_rounded, size: 18, color: BK.ink),
                       const SizedBox(width: 6),
@@ -766,13 +771,14 @@ class _PagedProductsState extends State<PagedProducts> {
                   ),
                 ),
                 const SizedBox(width: 10),
+                ],
                 Expanded(
                   child: GestureDetector(
                     onTap: () => boooSort(context),
                     child: Container(
                       height: 44,
                       padding: const EdgeInsets.symmetric(horizontal: 14),
-                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: BK.line, width: 1.5)),
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(BK.r(14)), border: Border.all(color: BK.line, width: 1.5)),
                       child: Row(children: [
                         Expanded(child: Text(sortName, overflow: TextOverflow.ellipsis, style: BK.t(BK.sm))),
                         const Icon(Icons.keyboard_arrow_down_rounded, color: BK.ink),
@@ -813,8 +819,8 @@ class _PagedProductsState extends State<PagedProducts> {
         SliverPadding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           sliver: SliverGrid(
-            delegate: SliverChildBuilderDelegate((_, i) => BoooCard(list[i]), childCount: list.length),
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, crossAxisSpacing: 16, mainAxisSpacing: 16, mainAxisExtent: (w - 48) / 2 + 118),
+            delegate: SliverChildBuilderDelegate((_, i) => Reveal(index: i % 6, child: ProductCard(list[i])), childCount: list.length),
+            gridDelegate: BK.grid(w),
           ),
         ),
         SliverToBoxAdapter(child: busy && items.isNotEmpty ? const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator(color: BK.ink, strokeWidth: 2))) : const SizedBox(height: 24)),

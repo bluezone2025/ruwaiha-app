@@ -229,7 +229,7 @@ class _ProductScreenState extends State<ProductScreen> {
         );
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: BK.bg,
       body: SafeArea(
         bottom: false,
         child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 120), children: [
@@ -302,7 +302,7 @@ class _ProductScreenState extends State<ProductScreen> {
                               width: 80,
                               height: 80,
                               clipBehavior: Clip.antiAlias,
-                              decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: i == img ? BK.main : BK.line, width: 2)),
+                              decoration: BoxDecoration(borderRadius: BorderRadius.circular(BK.r(16)), border: Border.all(color: i == img ? BK.main : BK.line, width: 2)),
                               child: NetImage(gallery[i]),
                             ),
                           ),
@@ -343,7 +343,7 @@ class _ProductScreenState extends State<ProductScreen> {
           if (_pt('note', s.ar).isNotEmpty)
             Container(
               padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(BK.r(16))),
               child: Row(children: [
                 Container(width: 40, height: 40, alignment: Alignment.center, decoration: const BoxDecoration(color: BK.main, shape: BoxShape.circle), child: const Text('🚚', style: TextStyle(fontSize: 18))),
                 const SizedBox(width: 12),
@@ -445,9 +445,8 @@ class _ProductScreenState extends State<ProductScreen> {
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: related.take(4).length,
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2, crossAxisSpacing: 16, mainAxisSpacing: 16, mainAxisExtent: (MediaQuery.of(context).size.width - 48) / 2 + 118),
-              itemBuilder: (_, i) => BoooCard(related[i]),
+              gridDelegate: BK.grid(MediaQuery.of(context).size.width),
+              itemBuilder: (_, i) => Reveal(index: i, child: ProductCard(related[i])),
             ),
           ],
         ]),
@@ -463,7 +462,7 @@ class _ProductScreenState extends State<ProductScreen> {
         child: Row(children: [
           Container(
             padding: const EdgeInsets.all(6),
-            decoration: BoxDecoration(color: BK.main, borderRadius: BorderRadius.circular(16)),
+            decoration: BoxDecoration(color: BK.main, borderRadius: BorderRadius.circular(BK.r(16))),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               _qtyBtn('+', out || qty >= stockOf(prod) || (_maxPer(prod) > 0 && qty >= _maxPer(prod)) ? null : () => setState(() => qty++)),
               SizedBox(width: 40, child: Text('$qty', textAlign: TextAlign.center, style: BK.t(BK.md, w: FontWeight.w900))),
@@ -518,7 +517,7 @@ class _ProductScreenState extends State<ProductScreen> {
             width: 36,
             height: 36,
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), boxShadow: const [BoxShadow(color: Color(0x0D000000), blurRadius: 2, offset: Offset(0, 1))]),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(BK.r(12)), boxShadow: const [BoxShadow(color: Color(0x0D000000), blurRadius: 2, offset: Offset(0, 1))]),
             child: Text(t, style: BK.t(18, w: FontWeight.w900, height: 1)),
           ),
         ),
@@ -527,14 +526,14 @@ class _ProductScreenState extends State<ProductScreen> {
   /// One folding box of the site (.bg-acc): a green icon square, title, line, a chip and the arrow.
   Widget _boooAcc({required String icon, required String title, required String sub, String chip = '', required Widget body}) {
     return Container(
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: BK.line)),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(BK.r(20)), border: Border.all(color: BK.line)),
       clipBehavior: Clip.antiAlias,
       child: Theme(
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent, splashColor: Colors.transparent),
         child: ExpansionTile(
           tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           childrenPadding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-          leading: Container(width: 44, height: 44, alignment: Alignment.center, decoration: BoxDecoration(color: BK.main, borderRadius: BorderRadius.circular(14)), child: Text(icon, style: const TextStyle(fontSize: 22))),
+          leading: Container(width: 44, height: 44, alignment: Alignment.center, decoration: BoxDecoration(color: BK.main, borderRadius: BorderRadius.circular(BK.r(14))), child: Text(icon, style: const TextStyle(fontSize: 22))),
           title: Text(title, style: BK.t(16, w: FontWeight.w900)),
           subtitle: Text(sub, style: BK.t(12.5, color: BK.mute, w: FontWeight.w600)),
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -577,7 +576,7 @@ class _ProductScreenState extends State<ProductScreen> {
           Container(
             margin: const EdgeInsets.only(bottom: 10),
             padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: BK.line)),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(BK.r(16)), border: Border.all(color: BK.line)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               _pieceHead(i, wrapIds.length > 1 ? s.t('القطعة ${i + 1}', 'Piece ${i + 1}') : s.t('قطعتك', 'Your piece')),
               GridView.count(
@@ -596,7 +595,7 @@ class _ProductScreenState extends State<ProductScreen> {
                           padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(
                             color: wrapIds[i] == asInt(w['id']) ? BK.main : Colors.white,
-                            borderRadius: BorderRadius.circular(14),
+                            borderRadius: BorderRadius.circular(BK.r(14)),
                             border: Border.all(color: wrapIds[i] == asInt(w['id']) ? BK.ink : BK.line, width: 1.5),
                           ),
                           child: Column(children: [
@@ -605,7 +604,7 @@ class _ProductScreenState extends State<ProductScreen> {
                               clipBehavior: Clip.antiAlias,
                               decoration: BoxDecoration(
                                 color: sw['${w['cls']}'] ?? Colors.white,
-                                borderRadius: BorderRadius.circular(10),
+                                borderRadius: BorderRadius.circular(BK.r(10)),
                                 border: '${w['cls']}' == 'none' ? Border.all(color: BK.line) : null,
                               ),
                               alignment: Alignment.center,
@@ -652,14 +651,14 @@ class _ProductScreenState extends State<ProductScreen> {
           Container(
             margin: const EdgeInsets.only(bottom: 10),
             padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: BK.line)),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(BK.r(16)), border: Border.all(color: BK.line)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               _pieceHead(i, gifts.length > 1 ? s.t('القطعة ${i + 1}', 'Piece ${i + 1}') : s.t('قطعتك', 'Your piece')),
               GestureDetector(
                 onTap: () => setState(() => gifts[i] = !gifts[i]),
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: BK.line)),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(BK.r(12)), border: Border.all(color: BK.line)),
                   child: Row(children: [
                     Icon(gifts[i] ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded, size: 19, color: BK.ink),
                     const SizedBox(width: 8),
@@ -682,7 +681,7 @@ class _ProductScreenState extends State<ProductScreen> {
                         onTap: () => pickGiftImage(i),
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                          decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: BK.line, width: 1.5)),
+                          decoration: BoxDecoration(borderRadius: BorderRadius.circular(BK.r(12)), border: Border.all(color: BK.line, width: 1.5)),
                           child: Row(children: [
                             const Icon(Icons.add_photo_alternate_outlined, size: 19, color: BK.ink),
                             const SizedBox(width: 8),
@@ -692,7 +691,7 @@ class _ProductScreenState extends State<ProductScreen> {
                       )
                     : Row(children: [
                         ClipRRect(
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(BK.r(10)),
                           child: Image.memory(gImgs[i]!.$1 is Uint8List ? gImgs[i]!.$1 as Uint8List : Uint8List.fromList(gImgs[i]!.$1), width: 52, height: 52, fit: BoxFit.cover),
                         ),
                         const SizedBox(width: 10),
@@ -1248,8 +1247,10 @@ class ProductStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final look = ProductLook.card == 'horizontal' ? 'classic' : ProductLook.card;
+    final booo = BK.live(context) && look == 'classic';
     return SizedBox(
-      height: ProductLook.extent(width, look),
+      // the Booo website's card: picture, then price, brand and two lines of name
+      height: booo ? (width - 24) * BK.photo + 24 + 118 + (ProductLook.add == 'bar' ? 48 : 0) : ProductLook.extent(width, look),
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 2),

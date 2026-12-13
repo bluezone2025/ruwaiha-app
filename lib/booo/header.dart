@@ -309,7 +309,7 @@ class _BoooNotificationsScreenState extends State<BoooNotificationsScreen> {
     final s = context.watch<AppState>();
     final items = BoooNotes.items;
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: BK.bg,
       appBar: BrandHeader(showBack: true, title: s.t('الإشعارات', 'Notifications')),
       body: loading
           ? const Center(child: CircularProgressIndicator(color: BK.ink, strokeWidth: 2))
@@ -348,7 +348,7 @@ class _BoooNotificationsScreenState extends State<BoooNotificationsScreen> {
                                 height: 48,
                                 clipBehavior: Clip.antiAlias,
                                 alignment: Alignment.center,
-                                decoration: BoxDecoration(color: BK.yellow, borderRadius: BorderRadius.circular(12)),
+                                decoration: BoxDecoration(color: BK.yellow, borderRadius: BorderRadius.circular(BK.r(12))),
                                 child: '${items[i]['image'] ?? ''}'.startsWith('http') ? NetImage('${items[i]['image']}') : const Text('🔔', style: TextStyle(fontSize: 18)),
                               ),
                               const SizedBox(width: 12),
