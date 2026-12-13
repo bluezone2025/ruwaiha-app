@@ -12,6 +12,7 @@ import '../app_config.dart';
 import '../config.dart';
 import '../fonts.dart';
 import '../booo/header.dart';
+import '../booo/home.dart';
 import '../booo/kit.dart';
 import '../state/app_state.dart';
 import '../widgets/category_styles.dart';
@@ -234,9 +235,39 @@ class _HomeScreenState extends State<HomeScreen> {
         );
     final blocks = <Widget>[];
     Widget? footer;
+    // Booo (the app design): the top, the section tiles and the three product rows get the app's own shape
+    final booo = BK.live(context);
+    Widget? boooHero, boooStories;
+    final boooRows = <(String, List<Product>, VoidCallback)>[];
     final on = bz.home.where((b) => b['on'] != false).toList();
     for (int bi = 0; bi < on.length; bi++) {
       final b = on[bi];
+      if (booo) {
+        final type = '${b['type']}';
+        if (type == 'hero') {
+          final img = '${bz.hero['image'] ?? ''}'.trim();
+          boooHero = BoooHeroCard(image: img.startsWith('http') ? img : (heroSlides.isNotEmpty ? heroSlides.first.image : ''), hero: bz.hero);
+          continue;
+        }
+        if (type == 'categories') {
+          final tiles = categoryTiles();
+          if (tiles.isNotEmpty) boooStories = BoooStories(tiles);
+          continue;
+        }
+        if (type == 'new_arrivals' && arrivals.isNotEmpty) {
+          boooRows.add((sec('new_title') ?? s.t('وصل حديثاً', 'New arrivals'), arrivals, () => _openList(context, 'new', sec('new_title'))));
+          continue;
+        }
+        if (type == 'curated' && curated.isNotEmpty) {
+          boooRows.add((sec('best_title') ?? s.t('الأكثر مبيعاً', 'Best sellers'), curated, () => _openList(context, 'best', sec('best_title'))));
+          continue;
+        }
+        if (type == 'more_products' && extra.isNotEmpty) {
+          boooRows.add((sec('more_title') ?? s.t('اكتشف المزيد', 'Discover more'), extra, () => _openList(context, 'more', sec('more_title'))));
+          continue;
+        }
+        if (type == 'hero' || type == 'categories' || type == 'new_arrivals' || type == 'curated' || type == 'more_products') continue;
+      }
       switch ('${b['type']}') {
         case 'hero': {
           final h = bz.hero;
@@ -433,7 +464,7 @@ class _HomeScreenState extends State<HomeScreen> {
           break;
       }
     }
-    if (blocks.isEmpty || bz.home.first['type'] != 'hero' || bz.home.first['on'] == false) {
+    if (!booo && (blocks.isEmpty || bz.home.first['type'] != 'hero' || bz.home.first['on'] == false)) {
       blocks.insert(0, SizedBox(height: MediaQuery.of(context).padding.top + 16));
     }
     if (gifts.isNotEmpty) blocks.add(pad([_GiftBanner(gifts.first)]));
@@ -441,10 +472,17 @@ class _HomeScreenState extends State<HomeScreen> {
 
     if (BK.live(context)) {
       // the website: its white header stays on top, the page scrolls under it
+      final top = <Widget>[
+        if (boooStories != null) ...[boooStories, const SizedBox(height: 14)],
+        if (boooHero != null) ...[boooHero, const SizedBox(height: 22)],
+        if (boooRows.isNotEmpty) ...[BoooTabbedRow(boooRows), const SizedBox(height: 22)],
+        const BoooDeliveryCard(),
+        const SizedBox(height: 26),
+      ];
       return Scaffold(
         backgroundColor: BK.bg,
         body: Column(children: [
-          const BoooHeader(),
+          const BoooAppHeader(),
           Expanded(
             child: MediaQuery.removePadding(
               context: context,
@@ -452,7 +490,7 @@ class _HomeScreenState extends State<HomeScreen> {
               child: RefreshIndicator(
                 color: BK.ink,
                 onRefresh: load,
-                child: ListView(padding: const EdgeInsets.only(top: 16), physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()), children: blocks),
+                child: ListView(padding: const EdgeInsets.only(top: 6, bottom: 16), physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()), children: [...top, ...blocks]),
               ),
             ),
           ),

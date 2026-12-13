@@ -213,7 +213,7 @@ class _ProductScreenState extends State<ProductScreen> {
     final out = v != null ? asInt(v['quantity']) <= 0 : !prod.inStock;
     final sku = v != null && '${v['sku'] ?? ''}'.isNotEmpty ? '${v['sku']}' : _raw(prod, 'sku');
     final highlights = _raw(prod, s.ar ? 'booo_highlights_ar' : 'booo_highlights_en').split(RegExp(r'\r?\n')).map((x) => x.trim()).where((x) => x.isNotEmpty).toList();
-    final shown = v != null && '${v['image'] ?? ''}'.startsWith('http') ? '${v['image']}' : gallery[img.clamp(0, gallery.length - 1)];
+    final pics = v != null && '${v['image'] ?? ''}'.startsWith('http') ? ['${v['image']}'] : gallery;
     final rows = <MapEntry<String, String>>[
       if (sku.isNotEmpty) MapEntry(s.t('رمز المنتج', 'SKU'), sku),
       if (age.isNotEmpty) MapEntry(s.t('الفئة العمرية', 'Age group'), age),
@@ -230,90 +230,71 @@ class _ProductScreenState extends State<ProductScreen> {
 
     return Scaffold(
       backgroundColor: BK.bg,
-      body: SafeArea(
-        bottom: false,
-        child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 120), children: [
-          // back · Home › audience › title ............ heart
-          Row(children: [
-            BoooCircle(size: 36, onTap: () => Navigator.of(context).maybePop(), child: Text(s.ar ? '›' : '‹', style: BK.t(18, w: FontWeight.w900))),
-            const SizedBox(width: 8),
-            Expanded(
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Text.rich(
-                  TextSpan(style: BK.t(BK.sm, color: BK.mute), children: [
-                    TextSpan(text: s.t('الرئيسية', 'Home')),
-                    if (crumb.isNotEmpty) TextSpan(text: '  ›  $crumb'),
-                    const TextSpan(text: '  ›  '),
-                    TextSpan(text: prod.title(s.ar), style: BK.t(BK.sm)),
-                  ]),
+      body: ListView(padding: const EdgeInsets.only(bottom: 120), physics: const BouncingScrollPhysics(), children: [
+        // the app design: the picture across the whole screen (swipe for the others), round buttons on it
+        SizedBox(
+          key: galleryKey,
+          height: MediaQuery.of(context).size.width + 24,
+          child: Stack(children: [
+            Positioned.fill(
+              child: PageView.builder(
+                itemCount: pics.length,
+                onPageChanged: (i) => setState(() => img = i),
+                itemBuilder: (_, i) => GestureDetector(
+                  onTap: pics[i].isEmpty ? null : () => openViewer(pics, i),
+                  child: Container(color: Colors.white, child: i == 0 ? Hero(tag: 'p-${prod.id}', child: NetImage(pics[i], fit: BoxFit.contain)) : NetImage(pics[i], fit: BoxFit.contain)),
                 ),
               ),
             ),
-            const SizedBox(width: 8),
-            BoooCircle(
-              onTap: () => toggleWish(context, prod.id),
-              child: Icon(fav ? Icons.favorite : Icons.favorite_border, size: 20, color: fav ? BK.ink : BK.mute),
+            PositionedDirectional(
+              top: MediaQuery.of(context).padding.top + 8,
+              start: 16,
+              end: 16,
+              child: Row(children: [
+                BoooCircle(size: 42, onTap: () => Navigator.of(context).maybePop(), child: Icon(s.ar ? Icons.arrow_forward_ios_rounded : Icons.arrow_back_ios_new_rounded, size: 17, color: BK.ink)),
+                const Spacer(),
+                BoooCircle(
+                  size: 42,
+                  onTap: () => launchUrl(Uri.parse('https://wa.me/?text=${Uri.encodeComponent('${prod.title(s.ar)}\n$site')}'), mode: LaunchMode.externalApplication),
+                  child: const Icon(Icons.ios_share_rounded, size: 19, color: BK.ink),
+                ),
+                const SizedBox(width: 10),
+                BoooCircle(
+                  size: 42,
+                  onTap: () => toggleWish(context, prod.id),
+                  child: Icon(fav ? Icons.favorite : Icons.favorite_border, size: 20, color: fav ? const Color(0xFFE5484D) : BK.ink),
+                ),
+              ]),
             ),
+            if (pics.length > 1)
+              Positioned(
+                bottom: 40,
+                left: 0,
+                right: 0,
+                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  for (int i = 0; i < pics.length; i++)
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      margin: const EdgeInsets.symmetric(horizontal: 3),
+                      width: i == img ? 18 : 6,
+                      height: 6,
+                      decoration: BoxDecoration(color: i == img ? BK.ink : const Color(0x401F1F1F), borderRadius: BorderRadius.circular(6)),
+                    ),
+                ]),
+              ),
           ]),
-          gap(20),
-          // the picture (opens the full-screen viewer) and the thumbnails
-          GestureDetector(
-            key: galleryKey,
-            onTap: shown.isEmpty ? null : () => openViewer(gallery, img),
-            child: Container(
-              decoration: BK.box(),
-              clipBehavior: Clip.antiAlias,
-              child: AspectRatio(
-                aspectRatio: 1,
-                child: Stack(fit: StackFit.expand, children: [
-                  Hero(tag: 'p-${prod.id}', child: NetImage(shown)),
-                  PositionedDirectional(
-                    bottom: 12,
-                    end: 12,
-                    child: Container(
-                      width: 40,
-                      height: 40,
-                      decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle, boxShadow: BK.pill),
-                      child: const Icon(Icons.zoom_in_rounded, size: 21, color: BK.ink),
-                    ),
-                  ),
-                ]),
-              ),
+        ),
+        // the details on a sheet that rides over the picture
+        Transform.translate(
+          offset: const Offset(0, -24),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(16, 22, 16, 0),
+            decoration: BoxDecoration(
+              color: BK.bg,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r(26))),
+              boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 18, offset: Offset(0, -6), spreadRadius: -8)],
             ),
-          ),
-          if (gallery.length > 1) ...[
-            gap(16),
-            Center(
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  for (int i = 0; i < gallery.length; i++)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 6),
-                      child: GestureDetector(
-                        onTap: () => setState(() => img = i),
-                        child: AnimatedScale(
-                          scale: i == img ? 1.05 : 1,
-                          duration: const Duration(milliseconds: 200),
-                          child: Opacity(
-                            opacity: i == img ? 1 : .75,
-                            child: Container(
-                              width: 80,
-                              height: 80,
-                              clipBehavior: Clip.antiAlias,
-                              decoration: BoxDecoration(borderRadius: BorderRadius.circular(BK.r(16)), border: Border.all(color: i == img ? BK.main : BK.line, width: 2)),
-                              child: NetImage(gallery[i]),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                ]),
-              ),
-            ),
-          ],
-          gap(24),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           // badges, title, price, stock
           if (age.isNotEmpty) Wrap(spacing: 8, children: [BoooPill(age)]),
           if (age.isNotEmpty) gap(14),
@@ -449,8 +430,10 @@ class _ProductScreenState extends State<ProductScreen> {
               itemBuilder: (_, i) => Reveal(index: i, child: ProductCard(related[i])),
             ),
           ],
-        ]),
-      ),
+            ]),
+          ),
+        ),
+      ]),
       // the bar fixed at the bottom on phones: quantity · add • price · share · WhatsApp
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(
@@ -486,13 +469,6 @@ class _ProductScreenState extends State<ProductScreen> {
             ),
           ),
           const SizedBox(width: 10),
-          BoooCircle(
-            size: 48,
-            radius: 16,
-            onTap: () => launchUrl(Uri.parse('https://wa.me/?text=${Uri.encodeComponent('${prod.title(s.ar)}\n$site')}'), mode: LaunchMode.externalApplication),
-            child: const Icon(Icons.share_outlined, size: 22, color: BK.ink),
-          ),
-          const SizedBox(width: 8),
           BoooCircle(
             size: 48,
             radius: 16,

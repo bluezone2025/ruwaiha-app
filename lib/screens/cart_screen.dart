@@ -15,7 +15,9 @@ import 'checkout_screen.dart';
 import 'product_screen.dart';
 
 class CartScreen extends StatefulWidget {
-  const CartScreen({super.key});
+  /// Booo: the cart opened as a tab of the bottom bar (no back button; «تصفح الألعاب» opens the home tab).
+  final bool tab;
+  const CartScreen({super.key, this.tab = false});
   @override
   State<CartScreen> createState() => _CartScreenState();
 }
@@ -307,7 +309,7 @@ class _CartScreenState extends State<CartScreen> {
                     Text(s.t('اكتشف ألعاب بووو الممتعة وأضف ما يحبه طفلك إلى السلة!', "Discover booo's fun toys and add what your child loves to the cart!"),
                         textAlign: TextAlign.center, style: BK.t(BK.sm, color: BK.mute, w: FontWeight.w600)),
                     const SizedBox(height: 18),
-                    BoooButton(onTap: () => Navigator.of(context).popUntil((r) => r.isFirst), child: Text(s.t('تصفح الألعاب', 'Browse toys'))),
+                    BoooButton(onTap: () => widget.tab ? Shell.goTab(context, 0) : Navigator.of(context).popUntil((r) => r.isFirst), child: Text(s.t('تصفح الألعاب', 'Browse toys'))),
                   ]),
                 ),
               ]))
@@ -456,13 +458,15 @@ class _CartScreenState extends State<CartScreen> {
           child: Column(children: [
             // ‹  السلة  N عنصر ............ حذف الكل
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+              padding: EdgeInsets.fromLTRB(16, widget.tab ? 12 : 16, 16, 16),
               child: Row(children: [
-                BoooCircle(onTap: () => Navigator.of(context).maybePop(), child: Text(s.ar ? '›' : '‹', style: BK.t(18, w: FontWeight.w900))),
-                const SizedBox(width: 12),
+                if (!widget.tab) ...[
+                  BoooCircle(onTap: () => Navigator.of(context).maybePop(), child: Text(s.ar ? '›' : '‹', style: BK.t(18, w: FontWeight.w900))),
+                  const SizedBox(width: 12),
+                ],
                 Expanded(
                   child: Text.rich(TextSpan(children: [
-                    TextSpan(text: s.t('السلة', 'Cart'), style: BK.t(BK.x2, w: FontWeight.w900)),
+                    TextSpan(text: s.t('السلة', 'Cart'), style: BK.t(widget.tab ? 28 : BK.x2, w: FontWeight.w900)),
                     TextSpan(text: '  ${cart.count} ${s.t('عنصر', 'items')}', style: BK.t(BK.sm, color: BK.mute)),
                   ])),
                 ),
@@ -641,7 +645,7 @@ class _CartScreenState extends State<CartScreen> {
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     final cart = context.watch<CartState>();
-    final ask = !reminded && !leaving && cart.items.isNotEmpty && BzApp.instance.feature('cart_reminder');
+    final ask = !widget.tab && !reminded && !leaving && cart.items.isNotEmpty && BzApp.instance.feature('cart_reminder');
     if (cart.site == true) return _booo(context, s, cart, ask);
     return PopScope(
       canPop: !ask,

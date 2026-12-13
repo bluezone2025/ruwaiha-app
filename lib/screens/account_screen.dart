@@ -8,6 +8,7 @@ import '../api/api_client.dart';
 import '../api/models.dart';
 import '../app_config.dart';
 import '../booo/addresses.dart';
+import '../booo/header.dart';
 import '../booo/invoice.dart';
 import '../booo/kit.dart';
 import '../booo/pages.dart';
@@ -24,100 +25,161 @@ class AccountScreen extends StatelessWidget {
 
   /// The website's account (pages/myAccount.blade.php): a card with the first letter, name and phone,
   /// then my details, my orders, favourites and sign out; the store pages below.
+  /// The app design: big title, a dark card for the visitor, four shortcuts, then the settings as
+  /// one grouped list (language, contact, the store's pages), and WhatsApp.
   Widget _booo(BuildContext context, AppState s) {
     final u = s.user ?? {};
     final name = '${u['name'] ?? ''}';
-    Widget item(IconData icon, String t, VoidCallback onTap, {bool on = false}) => GestureDetector(
+    void go(Widget page) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+    void signedGo(Widget page) => go(s.signedIn ? page : const LoginScreen());
+    final chevron = Icon(s.ar ? Icons.chevron_left_rounded : Icons.chevron_right_rounded, size: 18, color: BK.mute);
+    Widget row(Widget lead, String t, VoidCallback onTap, {Widget? trail, bool last = false}) => InkWell(
           onTap: onTap,
           child: Container(
-            margin: const EdgeInsets.only(bottom: 6),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            decoration: BoxDecoration(color: on ? BK.main : Colors.white, borderRadius: BorderRadius.circular(BK.r(12))),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            decoration: BoxDecoration(border: last ? null : const Border(bottom: BorderSide(color: BK.line))),
             child: Row(children: [
-              Icon(icon, size: 19, color: BK.ink),
-              const SizedBox(width: 10),
-              Expanded(child: Text(t, style: BK.t(BK.sm, w: FontWeight.w800))),
-              Icon(s.ar ? Icons.chevron_left_rounded : Icons.chevron_right_rounded, size: 18, color: BK.mute),
+              SizedBox(width: 22, child: Center(child: lead)),
+              const SizedBox(width: 12),
+              Expanded(child: Text(t, style: BK.t(BK.base, w: FontWeight.w600))),
+              trail ?? chevron,
             ]),
           ),
         );
+    Widget shortcut(IconData icon, String t, VoidCallback onTap) => Expanded(
+          child: Pressable(
+            onTap: onTap,
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(BK.r(18)), border: Border.all(color: BK.line)),
+              child: Column(children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(color: const Color(0xFFF5F5F5), borderRadius: BorderRadius.circular(BK.r(12))),
+                  child: Icon(icon, size: 20, color: BK.ink),
+                ),
+                const SizedBox(height: 8),
+                Text(t, textAlign: TextAlign.center, maxLines: 2, style: BK.t(12, w: FontWeight.w700, height: 1.3)),
+              ]),
+            ),
+          ),
+        );
+    Widget lang() => Container(
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(color: const Color(0xFFF5F5F5), borderRadius: BorderRadius.circular(BK.r(11))),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            for (final e in const [('ar', 'عربي'), ('en', 'English')])
+              GestureDetector(
+                onTap: () => s.setLang(e.$1),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: (e.$1 == 'ar') == s.ar ? Colors.white : Colors.transparent,
+                    borderRadius: BorderRadius.circular(BK.r(9)),
+                    boxShadow: (e.$1 == 'ar') == s.ar ? const [BoxShadow(color: Color(0x14000000), blurRadius: 3, offset: Offset(0, 1))] : null,
+                  ),
+                  child: Text(e.$2, style: BK.t(BK.xs, w: (e.$1 == 'ar') == s.ar ? FontWeight.w800 : FontWeight.w600, color: (e.$1 == 'ar') == s.ar ? BK.ink : BK.mute)),
+                ),
+              ),
+          ]),
+        );
+    final wa = boooWhatsapp();
     return Scaffold(
       backgroundColor: BK.bg,
-      appBar: BrandHeader(title: s.t('حسابي', 'My account')),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BK.box(),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            if (!s.signedIn) ...[
-              Text(s.t('أهلاً بك في بووو', 'Welcome to booo'), style: BK.t(BK.xl, w: FontWeight.w900)),
-              const SizedBox(height: 6),
-              Text(s.t('سجّل الدخول لمتابعة طلباتك ومفضلتك', 'Sign in to follow your orders and wishlist'), style: BK.t(BK.sm, color: BK.mute, w: FontWeight.w600)),
-              const SizedBox(height: 16),
-              BoooButton(onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LoginScreen())), child: Text(s.t('تسجيل الدخول', 'Sign in'))),
-            ] else ...[
+      body: SafeArea(
+        bottom: false,
+        child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 24), physics: const BouncingScrollPhysics(), children: [
+          Text(s.t('حسابي', 'My account'), style: BK.t(28, w: FontWeight.w900)),
+          const SizedBox(height: 14),
+          // the visitor
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(color: BK.ink, borderRadius: BorderRadius.circular(BK.r(22))),
+            child: Row(children: [
               Container(
-                padding: const EdgeInsets.only(bottom: 16),
-                margin: const EdgeInsets.only(bottom: 12),
-                decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: BK.line))),
-                child: Row(children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(color: BK.main, borderRadius: BorderRadius.circular(BK.r(16))),
-                    child: Text(name.isNotEmpty ? name.characters.first : '؟', style: BK.t(BK.lg, w: FontWeight.w900)),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: BK.t(BK.sm, w: FontWeight.w900)),
-                      Text('${(u['phone'] ?? '').toString().isNotEmpty ? u['phone'] : u['email'] ?? ''}', textDirection: TextDirection.ltr, style: BK.t(BK.xs, color: BK.mute, w: FontWeight.w600)),
-                    ]),
+                width: 56,
+                height: 56,
+                alignment: Alignment.center,
+                decoration: const BoxDecoration(color: BK.main, shape: BoxShape.circle),
+                child: Text(s.signedIn && name.isNotEmpty ? name.characters.first : 'ب', style: BK.t(22, w: FontWeight.w900)),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(s.signedIn ? name : s.t('أهلاً بك في بووو', 'Welcome to booo'), maxLines: 1, overflow: TextOverflow.ellipsis, style: BK.t(BK.md, w: FontWeight.w900, color: Colors.white)),
+                  const SizedBox(height: 3),
+                  Text(
+                    s.signedIn ? '${(u['phone'] ?? '').toString().isNotEmpty ? u['phone'] : u['email'] ?? ''}' : s.t('سجّل الدخول لمتابعة طلباتك ومفضلتك', 'Sign in to follow your orders and wishlist'),
+                    maxLines: 2,
+                    style: BK.t(BK.xs, w: FontWeight.w600, color: const Color(0xFFCFCFCF), height: 1.4),
                   ),
                 ]),
               ),
-              item(Icons.person_outline_rounded, s.t('بياناتي الشخصية', 'My details'), () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BoooProfileScreen()))),
-              item(Icons.inventory_2_outlined, s.t('طلباتي', 'My orders'), () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OrdersScreen()))),
-              item(Icons.location_on_outlined, s.t('العناوين المحفوظة', 'Saved addresses'), () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BoooAddressesScreen()))),
-              item(Icons.favorite_border_rounded, s.t('المفضلة', 'Wishlist'), () => Shell.goTab(context, 2)),
-              item(Icons.logout_rounded, s.t('تسجيل الخروج', 'Sign out'), () async {
-                await s.logout();
-                if (context.mounted) {
-                  context.read<WishlistState>().clear();
-                  context.read<CartState>().refresh();
-                }
-              }),
-            ],
-          ]),
-        ),
-        const SizedBox(height: 16),
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BK.box(),
-          child: Column(children: [
-            item(Icons.language_rounded, s.ar ? 'English' : 'العربية', () => s.setLang(s.ar ? 'en' : 'ar')),
-            item(Icons.support_agent_rounded, s.t('تواصل معنا', 'Contact us'), () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ContactScreen()))),
-            // the store's own pages (privacy, terms, delivery...) as the website shows them
-            BoooPageLinks(
-              row: (icon, t, onTap) => GestureDetector(
-                onTap: onTap,
+              const SizedBox(width: 10),
+              Pressable(
+                onTap: () => go(s.signedIn ? const BoooProfileScreen() : const LoginScreen()),
                 child: Container(
-                  margin: const EdgeInsets.only(bottom: 6),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  child: Row(children: [
-                    SizedBox(width: 19, child: Text(icon, style: const TextStyle(fontSize: 15))),
-                    const SizedBox(width: 10),
-                    Expanded(child: Text(t, style: BK.t(BK.sm, w: FontWeight.w800))),
-                    Icon(s.ar ? Icons.chevron_left_rounded : Icons.chevron_right_rounded, size: 18, color: BK.mute),
-                  ]),
+                  height: 40,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: BK.main, borderRadius: BorderRadius.circular(BK.r(12))),
+                  child: Text(s.signedIn ? s.t('بياناتي', 'My details') : s.t('تسجيل الدخول', 'Sign in'), style: BK.t(BK.sm, w: FontWeight.w800)),
                 ),
               ),
-            ),
-            if (s.signedIn) item(Icons.person_remove_outlined, s.t('حذف الحساب', 'Delete account'), () => confirmDelete(context)),
+            ]),
+          ),
+          const SizedBox(height: 14),
+          // shortcuts
+          Row(children: [
+            shortcut(Icons.inventory_2_outlined, s.t('طلباتي', 'My orders'), () => signedGo(const OrdersScreen())),
+            const SizedBox(width: 10),
+            shortcut(Icons.location_on_outlined, s.t('العناوين المحفوظة', 'Saved addresses'), () => signedGo(const BoooAddressesScreen())),
+            const SizedBox(width: 10),
+            shortcut(Icons.favorite_border_rounded, s.t('قائمة المفضلة', 'Wishlist'), () => Shell.goTab(context, 2)),
+            const SizedBox(width: 10),
+            shortcut(Icons.notifications_none_rounded, s.t('الإشعارات', 'Notifications'), () => go(const BoooNotificationsScreen())),
           ]),
-        ),
-      ]),
+          const SizedBox(height: 16),
+          // settings, as one grouped list
+          Container(
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(BK.r(20)), border: Border.all(color: BK.line)),
+            child: Column(children: [
+              row(const Icon(Icons.language_rounded, size: 20, color: BK.ink), s.t('اللغة', 'Language'), () => s.setLang(s.ar ? 'en' : 'ar'), trail: lang()),
+              row(const Icon(Icons.support_agent_rounded, size: 20, color: BK.ink), s.t('تواصل معنا', 'Contact us'), () => go(const ContactScreen())),
+              // the store's own pages (privacy, terms, delivery...) as the website shows them
+              BoooPageLinks(row: (icon, t, onTap) => row(Text(icon, style: const TextStyle(fontSize: 15)), t, onTap)),
+              if (s.signedIn)
+                row(const Icon(Icons.logout_rounded, size: 20, color: BK.ink), s.t('تسجيل الخروج', 'Sign out'), () async {
+                  await s.logout();
+                  if (context.mounted) {
+                    context.read<WishlistState>().clear();
+                    context.read<CartState>().refresh();
+                  }
+                }),
+              if (s.signedIn) row(const Icon(Icons.person_remove_outlined, size: 20, color: BK.mute), s.t('حذف الحساب', 'Delete account'), () => confirmDelete(context), last: true),
+            ]),
+          ),
+          if (wa.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Pressable(
+              onTap: () => launchUrl(Uri.parse('https://wa.me/$wa'), mode: LaunchMode.externalApplication),
+              child: Container(
+                height: 50,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(BK.r(16)), border: Border.all(color: BK.line)),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(Icons.chat_rounded, size: 20, color: Color(0xFF25A244)),
+                  const SizedBox(width: 8),
+                  Text(s.t('واتساب', 'WhatsApp'), style: BK.t(BK.base, w: FontWeight.w800)),
+                ]),
+              ),
+            ),
+          ],
+        ]),
+      ),
     );
   }
 
