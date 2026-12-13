@@ -264,11 +264,17 @@ class _ShellState extends State<Shell> {
     final s = context.watch<AppState>();
     // Tabs: 0 home, 1 collection (sections), 2 favourites, 3 account. Search opens from the home header.
     context.watch<BzApp>();   // the tab names can come from the design (App Studio nav collection_ar)
-    final pages = const [HomeScreen(), CategoriesScreen(), WishlistScreen(), AccountScreen()];
+    // Booo: the cart is a tab of its own (4), between the sections and the favourites, like an app.
+    final booo = BK.live(context);
+    final pages = booo
+        ? const [HomeScreen(), CategoriesScreen(), WishlistScreen(), AccountScreen(), CartScreen(tab: true)]
+        : const [HomeScreen(), CategoriesScreen(), WishlistScreen(), AccountScreen()];
+    if (tab >= pages.length) tab = 0;
     // Home first: on the right in Arabic, on the left in English.
     final items = [
       (0, Icons.home_outlined, Icons.home_rounded, s.t('الرئيسية', 'Home')),
-      (1, Icons.inventory_2_outlined, Icons.inventory_2, collectionLabel(s.ar)),
+      (1, booo ? Icons.grid_view_outlined : Icons.inventory_2_outlined, booo ? Icons.grid_view_rounded : Icons.inventory_2, collectionLabel(s.ar)),
+      if (booo) (4, Icons.shopping_bag_outlined, Icons.shopping_bag, s.t('السلة', 'Cart')),
       (2, Icons.favorite_border, Icons.favorite, s.t('المفضلة', 'Favourites')),
       (3, Icons.person_outline, Icons.person, s.t('حسابي', 'Account')),
     ];
@@ -303,13 +309,18 @@ class _ShellState extends State<Shell> {
                     behavior: HitTestBehavior.opaque,
                     onTap: () => setTab(it.$1),
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        width: 56,
-                        height: 30,
-                        decoration: BoxDecoration(color: tab == it.$1 ? BK.main : Colors.transparent, borderRadius: BorderRadius.circular(99)),
-                        child: Icon(tab == it.$1 ? it.$3 : it.$2, size: 21, color: tab == it.$1 ? BK.ink : BK.mute),
-                      ),
+                      Stack(clipBehavior: Clip.none, children: [
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          width: 56,
+                          height: 30,
+                          decoration: BoxDecoration(color: tab == it.$1 ? BK.main : Colors.transparent, borderRadius: BorderRadius.circular(99)),
+                          child: it.$1 == 4
+                              ? CartTarget(child: Icon(tab == it.$1 ? it.$3 : it.$2, size: 21, color: tab == it.$1 ? BK.ink : BK.mute))
+                              : Icon(tab == it.$1 ? it.$3 : it.$2, size: 21, color: tab == it.$1 ? BK.ink : BK.mute),
+                        ),
+                        if (it.$1 == 4) const PositionedDirectional(top: -4, end: 6, child: _CartCount()),
+                      ]),
                       const SizedBox(height: 4),
                       Text(it.$4, maxLines: 1, style: BK.t(11.5, w: tab == it.$1 ? FontWeight.w900 : FontWeight.w700, color: tab == it.$1 ? BK.ink : BK.mute)),
                     ]),
@@ -324,8 +335,8 @@ class _ShellState extends State<Shell> {
 
   /// The bottom bar in the shape chosen in App Studio: floating | docked | icons | center.
   Widget _nav(BuildContext context, List<(int, IconData, IconData, String)> items) {
-    // the Booo website's white bar for «شريط ثابت أسفل الشاشة» (what its import picks); the other shapes as chosen
-    if (BK.live(context) && (BzApp.instance.active ? BzApp.instance.opt('navbar', 'style', 'floating') : 'floating') == 'docked') return _boooNav(items);
+    // Booo: always the app's white tab bar (names under the icons, the cart with its count)
+    if (BK.live(context)) return _boooNav(items);
     final style = BzApp.instance.active ? BzApp.instance.opt('navbar', 'style', 'floating') : 'floating';
     final bg = tab == 0 ? RD.softCream : RColors.bg;
     if (style == 'docked' || style == 'center') {
@@ -467,6 +478,24 @@ class _ShellState extends State<Shell> {
 }
 
 /// Top of every main screen: brown strip + sand header with logo and cart (like the website).
+/// The number of pieces in the cart, on the Booo cart tab (hidden when the cart is empty).
+class _CartCount extends StatelessWidget {
+  const _CartCount();
+  @override
+  Widget build(BuildContext context) {
+    final n = context.watch<CartState>().count;
+    if (n <= 0) return const SizedBox.shrink();
+    return Container(
+      constraints: const BoxConstraints(minWidth: 18),
+      height: 18,
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: BK.ink, borderRadius: BorderRadius.circular(99), border: Border.all(color: Colors.white, width: 1.5)),
+      child: Text(n > 99 ? '99' : '$n', style: BK.t(10, w: FontWeight.w900, color: Colors.white)),
+    );
+  }
+}
+
 class BrandHeader extends StatelessWidget implements PreferredSizeWidget {
   final bool showBack;
   final String? title;
