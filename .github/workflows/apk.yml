@@ -21,4 +21,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: ruwaiha-apk
+          # kept 3 days only: GitHub's artifact space is limited and the platform keeps its own copy
+          retention-days: 3
           path: build/app/outputs/flutter-apk/app-release.apk

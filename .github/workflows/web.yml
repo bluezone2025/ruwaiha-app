@@ -20,4 +20,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: app-sim
+          # kept 7 days only: GitHub's artifact space is limited and the platform keeps its own copy
+          retention-days: 7
           path: build/web
