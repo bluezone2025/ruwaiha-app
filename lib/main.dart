@@ -339,6 +339,11 @@ class _ShellState extends State<Shell> {
     final style = BzApp.instance.active ? BzApp.instance.opt('navbar', 'style', 'floating') : 'floating';
     final bg = tab == 0 ? RD.softCream : RColors.bg;
     if (style == 'docked' || style == 'center') {
+      // «اللون الأساسي» paints the round cart and the chosen tab; a light one gets dark writing on it,
+      // and the chosen tab is written in the text colour so it can be read on the white bar
+      final light = RColors.brown.computeLuminance() > .5;
+      final onColor = light ? RColors.ink : RColors.brown;
+      final cartIcon = light ? RColors.ink : Colors.white;
       Widget item((int, IconData, IconData, String) it) {
         final on = tab == it.$1;
         return Expanded(
@@ -352,15 +357,15 @@ class _ShellState extends State<Shell> {
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(on ? it.$3 : it.$2, size: 23, color: on ? RColors.brown : RColors.muted),
+                  Icon(on ? it.$3 : it.$2, size: 23, color: on ? onColor : RColors.muted),
                   const SizedBox(height: 3),
-                  Text(it.$4, maxLines: 1, style: rf(10.5, weight: on ? FontWeight.w500 : FontWeight.w400, color: on ? RColors.brown : RColors.muted)),
+                  Text(it.$4, maxLines: 1, style: rf(10.5, weight: on ? FontWeight.w600 : FontWeight.w400, color: on ? onColor : RColors.muted)),
                   const SizedBox(height: 3),
                   AnimatedContainer(
                     duration: const Duration(milliseconds: 220),
                     width: on ? 16 : 0,
                     height: 3,
-                    decoration: BoxDecoration(color: RColors.brown, borderRadius: BorderRadius.circular(3)),
+                    decoration: BoxDecoration(color: onColor, borderRadius: BorderRadius.circular(3)),
                   ),
                 ]),
               ),
@@ -393,7 +398,7 @@ class _ShellState extends State<Shell> {
                           border: Border.all(color: Colors.white, width: 4),
                           boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 14, offset: Offset(0, 6))],
                         ),
-                        child: const Icon(Icons.shopping_bag_outlined, color: Colors.white, size: 24),
+                        child: Icon(Icons.shopping_bag_outlined, color: cartIcon, size: 24),
                       ),
                       if (count > 0)
                         PositionedDirectional(
