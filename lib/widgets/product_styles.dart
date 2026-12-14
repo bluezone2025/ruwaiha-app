@@ -9,6 +9,7 @@ import '../screens/product_screen.dart';
 import '../state/app_state.dart';
 import 'common.dart';
 import 'effects.dart';
+import '../booo/cards.dart';
 
 /// How product cards look and how many sit in a row (App Studio "شكل كارت المنتج").
 ///   card:  classic | overlay | minimal | horizontal | luxe
@@ -20,11 +21,15 @@ class ProductLook {
   static String get ratio => BzApp.instance.opt('products', 'ratio', 'auto');
   static String get add => BzApp.instance.opt('products', 'add', 'circle');
 
+  /// The shape for a row that slides sideways or a fixed two-up grid: «أفقي» needs the whole width there.
+  static String? get side => card == 'horizontal' ? 'classic' : null;
+
   /// Three cards in a row on a phone: smaller text and buttons.
   static bool get compact => BzApp.instance.opt('products', 'cols', '2') == '3';
 
   /// Cards in a row for a screen [width].
   static int cols(double width, [String? look]) {
+    if (CartState.siteOn) return BoooCard.cols(width, look);
     final l = look ?? card;
     if (l == 'horizontal') return width >= 600 ? 2 : 1;
     final base = (int.tryParse(BzApp.instance.opt('products', 'cols', '2')) ?? 2).clamp(2, 3);
@@ -35,6 +40,7 @@ class ProductLook {
 
   /// Height of one card [cellW] wide.
   static double extent(double cellW, [String? look]) {
+    if (CartState.siteOn) return BoooCard.height(cellW, look);
     final l = look ?? card;
     final bar = add == 'bar' ? 42.0 : 0.0;
     switch (l) {

@@ -1105,7 +1105,8 @@ class _Slider extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, box) {
       final w = (box.maxWidth - 12) / 2.15;
-      final h = ProductLook.extent(w);
+      final look = ProductLook.side;
+      final h = ProductLook.extent(w, look);
       return SizedBox(
         height: h,
         child: ListView.separated(
@@ -1113,7 +1114,7 @@ class _Slider extends StatelessWidget {
           clipBehavior: Clip.none,
           itemCount: items.length,
           separatorBuilder: (_, __) => const SizedBox(width: 12),
-          itemBuilder: (_, k) => SizedBox(width: w, height: h, child: Reveal(index: k, child: ProductCard(items[k], badge: badge))),
+          itemBuilder: (_, k) => SizedBox(width: w, height: h, child: Reveal(index: k, child: ProductCard(items[k], badge: badge, look: look))),
         ),
       );
     });

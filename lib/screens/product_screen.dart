@@ -1223,10 +1223,8 @@ class ProductStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final look = ProductLook.card == 'horizontal' ? 'classic' : ProductLook.card;
-    final booo = BK.live(context) && look == 'classic';
     return SizedBox(
-      // the Booo website's card: picture, then price, brand and two lines of name
-      height: booo ? (width - 24) * BK.photo + 24 + 118 + (ProductLook.add == 'bar' ? 48 : 0) : ProductLook.extent(width, look),
+      height: ProductLook.extent(width, look),
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
