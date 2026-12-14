@@ -112,11 +112,16 @@ class BoooCard extends StatelessWidget {
           const SizedBox(height: 10),
           SizedBox(height: _t(sm ? 20 : 23), child: _Price(d, size: sm ? BK.sm : BK.md)),
           const SizedBox(height: 2),
-          SizedBox(height: _t(14), child: Text(d.brand.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: BK.t(10.5, w: FontWeight.w900, color: BK.mute, height: 1.3))),
-          const SizedBox(height: 2),
+          // brand and name in one block of a fixed height: with no brand the name moves up
           SizedBox(
-            height: _t(sm ? 34 : 40),
-            child: Text(d.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: BK.t(sm ? BK.xs : BK.sm, w: FontWeight.w700, height: 1.45)),
+            height: _t(14) + 2 + _t(sm ? 34 : 40),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (d.brand.isNotEmpty) ...[
+                SizedBox(height: _t(14), child: Text(d.brand.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: BK.t(10.5, w: FontWeight.w900, color: BK.mute, height: 1.3))),
+                const SizedBox(height: 2),
+              ],
+              Text(d.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: BK.t(sm ? BK.xs : BK.sm, w: FontWeight.w700, height: 1.45)),
+            ]),
           ),
           if (_add == 'bar') ...[const SizedBox(height: 8), SizedBox(height: 38, child: _AddBar(d))],
         ]),
@@ -241,14 +246,22 @@ class BoooCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 10),
-          SizedBox(height: _t(14), child: Text(d.brand.toUpperCase(), textAlign: TextAlign.center, maxLines: 1, style: BK.t(10, w: FontWeight.w800, color: BK.mute, height: 1.3))),
-          const SizedBox(height: 2),
+          // name, price and (when there is one) the brand under them, in a block of a fixed height
           SizedBox(
-            height: _t(sm ? 18 : 20),
-            child: Text(d.name, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: BK.t(sm ? BK.xs : BK.sm, w: FontWeight.w700, height: 1.4)),
+            height: _t(14) + 2 + _t(sm ? 18 : 20) + 4 + _t(sm ? 20 : 23),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              SizedBox(
+                height: _t(sm ? 18 : 20),
+                child: Text(d.name, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: BK.t(sm ? BK.xs : BK.sm, w: FontWeight.w700, height: 1.4)),
+              ),
+              const SizedBox(height: 4),
+              SizedBox(height: _t(sm ? 20 : 23), child: Center(child: _Price(d, size: sm ? BK.sm : BK.base, center: true))),
+              if (d.brand.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                SizedBox(height: _t(14), child: Text(d.brand.toUpperCase(), textAlign: TextAlign.center, maxLines: 1, style: BK.t(10, w: FontWeight.w800, color: BK.mute, height: 1.3))),
+              ],
+            ]),
           ),
-          const SizedBox(height: 4),
-          SizedBox(height: _t(sm ? 20 : 23), child: Center(child: _Price(d, size: sm ? BK.sm : BK.base, center: true))),
           if (_add != 'none') ...[
             const SizedBox(height: 8),
             SizedBox(height: 34, child: _AddBar(d, outlined: true)),
