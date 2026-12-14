@@ -334,7 +334,9 @@ class _HomeScreenState extends State<HomeScreen> {
           final h = bz.hero;
           switch (bz.heroStyle) {
             case 'banner':
-              blocks.add(_BannerHero(slides: heroSlides, cfg: h));
+              // a store with no website slides shows App Studio's own top picture, not an empty black box
+              final img = '${h['image'] ?? ''}';
+              blocks.add(_BannerHero(slides: heroSlides.isNotEmpty || !img.startsWith('http') ? heroSlides : [Slide({'image_url': img})], cfg: h));
               break;
             case 'image':
               blocks.add(_ImageHero(cfg: h, fallback: heroSlides.isNotEmpty ? heroSlides.first.image : ''));

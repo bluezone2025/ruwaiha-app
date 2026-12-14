@@ -703,6 +703,45 @@ class _PagedProductsState extends State<PagedProducts> {
     }
   }
 
+  /// Quick filter choices of the Booo page: «شريط» = price / on sale / in stock, «أزرار سريعة» = those plus
+  /// price bands and sections.
+  List<Widget> _boooChips(BuildContext context, AppState s) {
+    Widget chip(String label, bool on, VoidCallback tap) => Padding(
+          padding: const EdgeInsetsDirectional.only(end: 8),
+          child: GestureDetector(
+            onTap: tap,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: on ? BK.main : Colors.white,
+                borderRadius: BorderRadius.circular(BK.r(99)),
+                border: Border.all(color: on ? BK.ink : BK.line, width: 1.5),
+              ),
+              child: Text(label, style: BK.t(BK.xs, w: on ? FontWeight.w800 : FontWeight.w600)),
+            ),
+          ),
+        );
+    final out = <Widget>[];
+    if (FilterLook.style == 'bar' && FilterLook.on('price')) out.add(chip(s.t('السعر', 'Price'), filter.priced, () => boooFilters(context)));
+    if (FilterLook.on('sale')) out.add(chip(s.t('العروض', 'On sale'), filter.sale, () => apply(filter.copy()..sale = !filter.sale)));
+    if (FilterLook.on('stock')) out.add(chip(s.t('المتوفر', 'In stock'), filter.stock, () => apply(filter.copy()..stock = !filter.stock)));
+    if (FilterLook.style == 'chips') {
+      if (FilterLook.on('price')) {
+        for (final b in bands(s)) {
+          final on = filter.min == b.$1 && filter.max == b.$2;
+          out.add(chip(b.$3, on, () => apply(filter.copy()
+            ..min = on ? null : b.$1
+            ..max = on ? null : b.$2)));
+        }
+      }
+      for (final c in cats) {
+        out.add(chip(c.title(s.ar), filter.cat == c.id, () => apply(filter.copy()..cat = filter.cat == c.id ? 0 : c.id)));
+      }
+    }
+    return out;
+  }
+
   /// The website's collection page (partials/booo/collection.blade.php): search in the section,
   /// the green filter button, sort, «N لعبة متوفرة» and the cards.
   Widget _booo(BuildContext context, AppState s) {
@@ -787,6 +826,11 @@ class _PagedProductsState extends State<PagedProducts> {
                   ),
                 ),
               ]),
+              // App Studio «طريقة الفلاتر»: «أزرار سريعة» / «شريط» add quick choices under the button
+              if (FilterLook.style == 'chips' || FilterLook.style == 'bar') ...[
+                const SizedBox(height: 10),
+                SizedBox(height: 36, child: ListView(scrollDirection: Axis.horizontal, children: _boooChips(context, s))),
+              ],
             ]),
           ),
         ),
