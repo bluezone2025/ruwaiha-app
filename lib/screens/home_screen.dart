@@ -121,7 +121,16 @@ class _HomeScreenState extends State<HomeScreen> {
     load();
   }
 
+  /// What the loaded rows depend on in App Studio (the website lists of the rows and the top's shape).
+  String _wantSig() {
+    final g = BzApp.instance.group('sections');
+    return [for (final k in const ['new', 'best', 'more', 'row1', 'row2', 'row3']) '${g['${k}_query'] ?? ''}', BzApp.instance.heroStyle].join('|');
+  }
+
+  String _loadedSig = '';
+
   Future<void> load() async {
+    _loadedSig = _wantSig();
     setState(() {
       loading = true;
       error = null;
@@ -197,6 +206,14 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
+    context.watch<BzApp>();
+    // the studio changed a row's website list (or the top): load the rows again
+    if (!loading && _loadedSig.isNotEmpty && _wantSig() != _loadedSig) {
+      _loadedSig = _wantSig();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) load();
+      });
+    }
     if (loading) return const Scaffold(backgroundColor: RD.softCream, body: _HomeSkeleton());
     if (error != null) return Scaffold(backgroundColor: RD.softCream, body: SafeArea(child: ErrorRetry(error!, load)));
 
@@ -359,9 +376,12 @@ class _HomeScreenState extends State<HomeScreen> {
           final pool = cats.where((c) => !_isOffers(c) && !_isGifts(c)).toList();
           Widget? body;
           final tiles = categoryTiles();
-          if (tiles.isNotEmpty) {
+          // App Studio's own tiles (name, picture, link) are drawn in the chosen shape too; «بنتو» keeps the tile grid
+          final from = tiles.isNotEmpty ? tiles.map(tileCategory).toList() : pool;
+          if (tiles.isNotEmpty && (look == 'bento' || look.isEmpty)) {
             body = CategoryTiles(tiles);
           } else {
+            final pool = from;
             switch (look) {
               case 'circles':
                 if (pool.isNotEmpty) body = CategoryCircles(pool.take(12).toList());

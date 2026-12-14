@@ -188,7 +188,7 @@ class HomeFooter extends StatelessWidget {
       return Container(
         margin: const EdgeInsets.only(top: 6),
         padding: const EdgeInsets.fromLTRB(24, 30, 24, 26),
-        decoration: BoxDecoration(color: _bg(f) ?? RColors.brownDark, borderRadius: BorderRadius.vertical(top: Radius.circular(Tokens.r(30)))),
+        decoration: BoxDecoration(color: (_bg(f) != null && _bg(f)!.computeLuminance() < .35) ? _bg(f) : RColors.brownDark, borderRadius: BorderRadius.vertical(top: Radius.circular(Tokens.r(30)))),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           logoOrName(Colors.white, plate: true),
           if (about.isNotEmpty) ...[
