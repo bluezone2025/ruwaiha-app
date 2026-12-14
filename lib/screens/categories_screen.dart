@@ -241,7 +241,8 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     context.watch<BzApp>();
-    if (BK.live(context)) return _booo(context, s);
+    // Booo: App Studio's «قائمة» is the app's side rail of sections; the other shapes as App Studio shows them
+    if (BK.live(context) && (!BzApp.instance.active || BzApp.instance.opt('categories', 'page', 'grid2') == 'list')) return _booo(context, s);
     return Scaffold(
       appBar: BrandHeader(showBack: widget.back, title: '${BzApp.instance.group('nav')['collection_ar'] ?? ''}'.trim().isNotEmpty ? collectionLabel(s.ar) : s.t('الأقسام', 'Sections')),
       body: loading

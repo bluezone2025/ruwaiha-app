@@ -154,12 +154,15 @@ class BoooHeroCard extends StatelessWidget {
     final ar = context.watch<AppState>().ar;
     final title = _pick(hero, 'title', ar), sub = _pick(hero, 'sub', ar), btn = _pick(hero, 'btn', ar);
     final type = '${hero['link_type'] ?? 'all'}', value = '${hero['link_value'] ?? ''}';
+    // App Studio: «الارتفاع» and «محاذاة النص»
+    final height = const {'short': 150.0, 'tall': 240.0}['${hero['height'] ?? ''}'] ?? 184.0;
+    final center = '${hero['align'] ?? ''}' == 'center';
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Pressable(
         onTap: () => type == 'all' || type.isEmpty ? _push(context, const ProductsScreen()) : openSiteLink(context, type, value, title: title),
         child: Container(
-          height: 184,
+          height: height,
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(color: BK.yellow, borderRadius: BorderRadius.circular(BK.r(20))),
           child: Stack(fit: StackFit.expand, children: [
@@ -170,9 +173,9 @@ class BoooHeroCard extends StatelessWidget {
                 decoration: const BoxDecoration(
                   gradient: LinearGradient(begin: AlignmentDirectional.centerStart, end: AlignmentDirectional.centerEnd, colors: [Color(0xF2FFF59D), Color(0x00FFF59D)], stops: [.45, 1]),
                 ),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-                  if (title.isNotEmpty) SizedBox(width: 200, child: Text(title, maxLines: 3, style: BK.t(BK.xl, w: FontWeight.w900, height: 1.35))),
-                  if (sub.isNotEmpty) ...[const SizedBox(height: 4), SizedBox(width: 200, child: Text(sub, maxLines: 2, style: BK.t(BK.sm, w: FontWeight.w600)))],
+                child: Column(crossAxisAlignment: center ? CrossAxisAlignment.center : CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+                  if (title.isNotEmpty) SizedBox(width: center ? null : 200, child: Text(title, maxLines: 3, textAlign: center ? TextAlign.center : TextAlign.start, style: BK.t(BK.xl, w: FontWeight.w900, height: 1.35))),
+                  if (sub.isNotEmpty) ...[const SizedBox(height: 4), SizedBox(width: center ? null : 200, child: Text(sub, maxLines: 2, textAlign: center ? TextAlign.center : TextAlign.start, style: BK.t(BK.sm, w: FontWeight.w600)))],
                   if (btn.isNotEmpty) ...[
                     const SizedBox(height: 10),
                     Container(

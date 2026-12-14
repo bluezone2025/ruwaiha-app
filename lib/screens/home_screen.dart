@@ -235,38 +235,82 @@ class _HomeScreenState extends State<HomeScreen> {
         );
     final blocks = <Widget>[];
     Widget? footer;
-    // Booo (the app design): the top, the section tiles and the three product rows get the app's own shape
+    // Booo (the app design) follows App Studio's list exactly (order, on/off); a block is drawn in the Booo
+    // look when its App Studio shape is the Booo one: «صورة كاملة مع نص وزر» = the rounded picture card,
+    // «دوائر مثل القصص» = the round stories, «شريط يتحرك جانبيًا» with rows next to each other = one row
+    // switched by chips. Every other choice is drawn as App Studio shows it.
     final booo = BK.live(context);
-    Widget? boooHero, boooStories;
-    final boooRows = <(String, List<Product>, VoidCallback)>[];
+    const rowTypes = {'new_arrivals', 'curated', 'more_products', 'row_1', 'row_2', 'row_3'};
+    (String, List<Product>, VoidCallback)? rowTab(String type) {
+      switch (type) {
+        case 'new_arrivals':
+          return arrivals.isEmpty ? null : (sec('new_title') ?? s.t('وصل حديثاً', 'New arrivals'), arrivals, () => _openList(context, 'new', sec('new_title')));
+        case 'curated':
+          return curated.isEmpty ? null : (sec('best_title') ?? s.t('الأكثر مبيعاً', 'Best sellers'), curated, () => _openList(context, 'best', sec('best_title')));
+        case 'more_products':
+          return extra.isEmpty ? null : (sec('more_title') ?? s.t('اكتشف المزيد', 'Discover more'), extra, () => _openList(context, 'more', sec('more_title')));
+        default:
+          final k = 'row${type.substring(4)}';
+          final items = lists[k] ?? const <Product>[];
+          return items.isEmpty ? null : (sec('${k}_title') ?? s.t('منتجات مختارة', 'Picked for you'), items, () => _openList(context, k, sec('${k}_title')));
+      }
+    }
+
     final on = bz.home.where((b) => b['on'] != false).toList();
     for (int bi = 0; bi < on.length; bi++) {
       final b = on[bi];
       if (booo) {
         final type = '${b['type']}';
-        if (type == 'hero') {
+        if (type == 'hero' && bz.heroStyle == 'image') {
           final img = '${bz.hero['image'] ?? ''}'.trim();
-          boooHero = BoooHeroCard(image: img.startsWith('http') ? img : (heroSlides.isNotEmpty ? heroSlides.first.image : ''), hero: bz.hero);
+          blocks.add(Padding(
+            padding: const EdgeInsets.only(bottom: 22),
+            child: BoooHeroCard(image: img.startsWith('http') ? img : (heroSlides.isNotEmpty ? heroSlides.first.image : ''), hero: bz.hero),
+          ));
           continue;
         }
-        if (type == 'categories') {
-          final tiles = categoryTiles();
-          if (tiles.isNotEmpty) boooStories = BoooStories(tiles);
+        if (type == 'categories' && CategoryLook.home == 'circles') {
+          var tiles = categoryTiles();
+          if (tiles.isEmpty) {
+            tiles = [
+              for (final c in cats.where((c) => !_isOffers(c) && !_isGifts(c)).take(12))
+                {'name_ar': c.title(true), 'name_en': c.title(false), 'image': c.image, 'link_type': 'category', 'link_value': '${c.id}'},
+            ];
+          }
+          if (tiles.isNotEmpty) {
+            final title = _catTitle(bz, s.ar);
+            blocks.add(Padding(
+              padding: const EdgeInsets.only(bottom: 18),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                if (title != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                    child: _Head(title,
+                        sub: _catText(bz, 'sub', s.ar),
+                        link: bz.group('categories')['all'] == true ? s.t('عرض كل الأقسام', 'All sections') : null,
+                        onLink: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CategoriesScreen(back: true)))),
+                  ),
+                BoooStories(tiles),
+              ]),
+            ));
+          }
           continue;
         }
-        if (type == 'new_arrivals' && arrivals.isNotEmpty) {
-          boooRows.add((sec('new_title') ?? s.t('وصل حديثاً', 'New arrivals'), arrivals, () => _openList(context, 'new', sec('new_title'))));
-          continue;
+        if (rowTypes.contains(type) && slider) {
+          // rows next to each other in App Studio's list become one row switched by chips
+          final tabs = <(String, List<Product>, VoidCallback)>[];
+          var j = bi;
+          while (j < on.length && rowTypes.contains('${on[j]['type']}')) {
+            final t = rowTab('${on[j]['type']}');
+            if (t != null) tabs.add(t);
+            j++;
+          }
+          if (tabs.length >= 2) {
+            blocks.add(Padding(padding: const EdgeInsets.only(bottom: 22), child: BoooTabbedRow(tabs)));
+            bi = j - 1;
+            continue;
+          }
         }
-        if (type == 'curated' && curated.isNotEmpty) {
-          boooRows.add((sec('best_title') ?? s.t('الأكثر مبيعاً', 'Best sellers'), curated, () => _openList(context, 'best', sec('best_title'))));
-          continue;
-        }
-        if (type == 'more_products' && extra.isNotEmpty) {
-          boooRows.add((sec('more_title') ?? s.t('اكتشف المزيد', 'Discover more'), extra, () => _openList(context, 'more', sec('more_title'))));
-          continue;
-        }
-        if (type == 'hero' || type == 'categories' || type == 'new_arrivals' || type == 'curated' || type == 'more_products') continue;
       }
       switch ('${b['type']}') {
         case 'hero': {
@@ -468,29 +512,28 @@ class _HomeScreenState extends State<HomeScreen> {
       blocks.insert(0, SizedBox(height: MediaQuery.of(context).padding.top + 16));
     }
     if (gifts.isNotEmpty) blocks.add(pad([_GiftBanner(gifts.first)]));
+    if (booo) {
+      // «توصيل في نفس اليوم» shows while App Studio's «صفحة المنتج: سطر تحت السعر» has words
+      final note = '${(s.ar ? bz.group('product')['note_ar'] : bz.group('product')['note_en']) ?? bz.group('product')['note_ar'] ?? ''}'.trim();
+      if (note.isNotEmpty && note != 'null') blocks.addAll([const BoooDeliveryCard(), const SizedBox(height: 26)]);
+    }
     if (footer != null) blocks.add(footer);
 
     if (BK.live(context)) {
-      // the website: its white header stays on top, the page scrolls under it
-      final top = <Widget>[
-        if (boooStories != null) ...[boooStories, const SizedBox(height: 14)],
-        if (boooHero != null) ...[boooHero, const SizedBox(height: 22)],
-        if (boooRows.isNotEmpty) ...[BoooTabbedRow(boooRows), const SizedBox(height: 22)],
-        const BoooDeliveryCard(),
-        const SizedBox(height: 26),
-      ];
+      // the website: its white header stays on top, the page scrolls under it (the «فاتح» top has its own)
+      final header = bz.heroStyle != 'light';
       return Scaffold(
         backgroundColor: BK.bg,
         body: Column(children: [
-          const BoooAppHeader(),
+          if (header) const BoooAppHeader(),
           Expanded(
             child: MediaQuery.removePadding(
               context: context,
-              removeTop: true,
+              removeTop: header,
               child: RefreshIndicator(
                 color: BK.ink,
                 onRefresh: load,
-                child: ListView(padding: const EdgeInsets.only(top: 6, bottom: 16), physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()), children: [...top, ...blocks]),
+                child: ListView(padding: const EdgeInsets.only(top: 6, bottom: 16), physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()), children: blocks),
               ),
             ),
           ),
