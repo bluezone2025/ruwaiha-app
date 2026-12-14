@@ -99,8 +99,9 @@ class RuwaihaApp extends StatelessWidget {
       // Text size from the platform design, on top of the phone's own setting.
       builder: (context, child) {
         final mq = MediaQuery.of(context);
+        Tokens.text = mq.textScaler.scale(1) * Tokens.scale;
         return MediaQuery(
-          data: mq.copyWith(textScaler: TextScaler.linear(mq.textScaler.scale(1) * Tokens.scale)),
+          data: mq.copyWith(textScaler: TextScaler.linear(Tokens.text)),
           child: child ?? const SizedBox.shrink(),
         );
       },

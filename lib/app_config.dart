@@ -39,6 +39,9 @@ class Tokens {
   static double radius = 18;
   static double scale = 1.0;
 
+  /// The text size in use: the phone's own setting times [scale] (set by the app's builder).
+  static double text = 1.0;
+
   static Color? resolve(String k) {
     if (_live.isEmpty) return null;
     final direct = _live[k];

@@ -155,7 +155,16 @@ class CartState extends ChangeNotifier {
 
   /// The store runs its website's own cart (Booo: options, wrapping and a gift card per piece):
   /// null until known, then true / false.
-  bool? site;
+  bool? get site => _site;
+  set site(bool? v) {
+    _site = v;
+    siteOn = v == true;
+  }
+
+  bool? _site;
+
+  /// [site] for code that has no context (card sizes).
+  static bool siteOn = false;
 
   /// The same, for code that has no BuildContext (form fields of the sign in pages).
   static bool siteKnown = false;

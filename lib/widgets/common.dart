@@ -107,7 +107,7 @@ class ProductCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // the Booo website's own card, unless another card shape is chosen in App Studio
-    if (BK.live(context) && !const {'overlay', 'minimal', 'horizontal', 'luxe'}.contains(look ?? ProductLook.card)) return BoooCard(p);
+    if (BK.live(context)) return BoooCard(p, look: look);
     switch (look ?? ProductLook.card) {
       case 'overlay':
         return OverlayProductCard(p, badge: badge);

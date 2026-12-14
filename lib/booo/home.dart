@@ -249,7 +249,8 @@ class _BoooTabbedRowState extends State<BoooTabbedRow> {
       const SizedBox(height: 14),
       LayoutBuilder(builder: (context, box) {
         final w = (box.maxWidth - 32 - 12) / 2.15;
-        final h = ProductLook.extent(w);
+        final look = ProductLook.side;
+        final h = ProductLook.extent(w, look);
         return SizedBox(
           height: h,
           child: AnimatedSwitcher(
@@ -261,7 +262,7 @@ class _BoooTabbedRowState extends State<BoooTabbedRow> {
               clipBehavior: Clip.none,
               itemCount: items.length,
               separatorBuilder: (_, __) => const SizedBox(width: 12),
-              itemBuilder: (_, i) => SizedBox(width: w, height: h, child: ProductCard(items[i])),
+              itemBuilder: (_, i) => SizedBox(width: w, height: h, child: ProductCard(items[i], look: look)),
             ),
           ),
         );

@@ -167,7 +167,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
           LayoutBuilder(builder: (_, box) {
             final w = (box.maxWidth - 10) / 2;
             return Wrap(spacing: 10, runSpacing: 10, children: [
-              for (final p in toys.take(6)) SizedBox(width: w, height: ProductLook.extent(w), child: ProductCard(p)),
+              for (final p in toys.take(6)) SizedBox(width: w, height: ProductLook.extent(w, ProductLook.side), child: ProductCard(p, look: ProductLook.side)),
             ]);
           }),
         ],
