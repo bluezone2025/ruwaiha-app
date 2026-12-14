@@ -335,8 +335,9 @@ class _ShellState extends State<Shell> {
 
   /// The bottom bar in the shape chosen in App Studio: floating | docked | icons | center.
   Widget _nav(BuildContext context, List<(int, IconData, IconData, String)> items) {
-    // Booo: always the app's white tab bar (names under the icons, the cart with its count)
-    if (BK.live(context)) return _boooNav(items);
+    // Booo: App Studio's «شريط ثابت أسفل الشاشة» is the app's white tab bar (names under the icons, the cart
+    // with its count); the other shapes are drawn as App Studio shows them
+    if (BK.live(context) && (!BzApp.instance.active || BzApp.instance.opt('navbar', 'style', 'floating') == 'docked')) return _boooNav(items);
     final style = BzApp.instance.active ? BzApp.instance.opt('navbar', 'style', 'floating') : 'floating';
     final bg = tab == 0 ? RD.softCream : RColors.bg;
     if (style == 'docked' || style == 'center') {

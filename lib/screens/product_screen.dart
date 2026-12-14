@@ -1390,7 +1390,7 @@ class _ImageViewerState extends State<ImageViewer> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   decoration: BoxDecoration(color: const Color(0x33FFFFFF), borderRadius: BorderRadius.circular(20)),
-                  child: Text('${i + 1} / ${widget.images.length}', style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w500)),
+                  child: Text('${i + 1} / ${widget.images.length}', textDirection: TextDirection.ltr, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w500)),
                 ),
             ]),
           ),
