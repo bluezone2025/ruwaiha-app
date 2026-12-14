@@ -368,7 +368,8 @@ class _ShellState extends State<Shell> {
         );
       }
 
-      final row = <Widget>[for (final it in items) item(it)];
+      // «زر السلة في المنتصف»: the round middle button is the cart, so the cart tab is not shown again
+      final row = <Widget>[for (final it in items) if (style != 'center' || it.$1 != 4) item(it)];
       if (style == 'center') {
         final count = context.watch<CartState>().count;
         row.insert(
