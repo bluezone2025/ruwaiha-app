@@ -169,7 +169,7 @@ class BzApp extends ChangeNotifier {
     return t.isEmpty || t == 'null' ? def : t;
   }
 
-  void _apply(Map<String, dynamic> data) {
+  void _apply(Map<String, dynamic> data, {bool restart = true}) {
     final cfg = data['config'];
     if (cfg is! Map) return;
     config = Map<String, dynamic>.from(cfg);
@@ -178,7 +178,7 @@ class BzApp extends ChangeNotifier {
     final name = '${data['app_name'] ?? ''}'.trim();
     if (name.isNotEmpty) appName = name;
     Tokens.apply(config);
-    revision++;
+    if (restart) revision++;
   }
 
   /// Before the first frame: the last design saved on the phone. Then a fresh copy from the platform.
@@ -241,12 +241,21 @@ class BzApp extends ChangeNotifier {
   }
 
   /// The studio's simulator: a draft design sent from the page around it (not saved on the device).
+  /// It does not restart the app: the open screen, tab and scroll stay, and every screen is drawn again
+  /// at once with the new design (a restart jumped back to the top of the home page and reloaded it,
+  /// so a change lower down or on another screen was never seen).
   void preview(Map<String, dynamic> cfg, Map<String, dynamic>? meta) {
     _apply({
       'config': cfg,
       'api_base': meta?['api_base'],
       'app_name': meta?['app_name'],
-    });
+    }, restart: false);
     notifyListeners();
+    void mark(Element e) {
+      e.markNeedsBuild();
+      e.visitChildren(mark);
+    }
+    final root = WidgetsBinding.instance.rootElement;
+    if (root != null) mark(root);
   }
 }

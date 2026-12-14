@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'site_blocks.dart';
 import 'package:provider/provider.dart';
 
 import '../api/models.dart';
@@ -19,7 +20,31 @@ class CategoryLook {
 }
 
 void openCategory(BuildContext context, Category c) {
+  // a tile of App Studio opens what it points to (a section, a product, a list, a link)
+  final lt = '${c.raw['_link_type'] ?? ''}';
+  if (lt.isNotEmpty) {
+    openSiteLink(context, lt, '${c.raw['_link_value'] ?? ''}', title: c.title(true));
+    return;
+  }
   Navigator.of(context).push(MaterialPageRoute(builder: (_) => CategoryProductsScreen(category: c)));
+}
+
+/// An App Studio section tile (name, picture, link) as a section, so every section shape can draw it.
+Category tileCategory(Map<String, dynamic> m) {
+  String t(String k) {
+    final v = '${m[k] ?? ''}'.trim();
+    return v == 'null' ? '' : v;
+  }
+
+  final ar = t('name_ar'), en = t('name_en');
+  return Category({
+    'id': int.tryParse(t('link_value')) ?? 0,
+    'title_ar': ar.isNotEmpty ? ar : en,
+    'title_en': en.isNotEmpty ? en : ar,
+    'image': t('image'),
+    '_link_type': t('link_type').isEmpty ? 'all' : t('link_type'),
+    '_link_value': t('link_value'),
+  });
 }
 
 const _fade = DecoratedBox(

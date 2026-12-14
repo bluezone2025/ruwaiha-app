@@ -196,12 +196,9 @@ class Splash extends StatelessWidget {
         content = Reveal(offset: 14, child: Column(mainAxisSize: MainAxisSize.min, children: [mark(), subLine(), const SizedBox(height: 34), loader]));
     }
 
+    // «صورة»: the start screen uploaded in App Studio, shown as it is (it is the whole design: no veil, no logo on it)
     final bg = style == 'image' && image.isNotEmpty
-        ? Stack(fit: StackFit.expand, children: [
-            NetImage(image),
-            const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x66000000), Color(0xB3000000)]))),
-            Center(child: Reveal(offset: 14, child: Column(mainAxisSize: MainAxisSize.min, children: [mark(), subLine(), const SizedBox(height: 34), loader]))),
-          ])
+        ? ColoredBox(color: Colors.white, child: SizedBox.expand(child: NetImage(image, fit: BoxFit.cover)))
         : Container(
             decoration: const BoxDecoration(
               gradient: RadialGradient(center: Alignment(0.5, -0.4), radius: 1.3, colors: [TokColor.heroLight, TokColor.hero, TokColor.heroDeep], stops: [0, .5, 1]),
