@@ -1,7 +1,7 @@
 name: Build Android APK
+# By hand only (Actions tab -> Run workflow). It used to run on every change to main and nobody used
+# its APK (clients' apps come from client-apk.yml), so it only spent the account's build minutes.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 jobs:
   apk:
