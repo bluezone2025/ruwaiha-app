@@ -215,7 +215,8 @@ class _HomeScreenState extends State<HomeScreen> {
       });
     }
     if (loading) {
-      final light = BK.live(context) || const {'image', 'light', 'banner'}.contains(BzApp.instance.heroStyle);
+      // the dark placeholder belongs to the dark top with products only; every other top loads on white
+      final light = BK.live(context) || BzApp.instance.heroStyle != 'products';
       return Scaffold(backgroundColor: light ? Colors.white : RD.softCream, body: _HomeSkeleton(light: light));
     }
     if (error != null) return Scaffold(backgroundColor: RD.softCream, body: SafeArea(child: ErrorRetry(error!, load)));
