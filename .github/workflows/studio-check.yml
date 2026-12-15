@@ -1,10 +1,16 @@
-# Compile check for design branches (studio-*): analyze + web build, no artifact.
-# The live simulator only uses web.yml runs on main, so these runs never reach the platform.
+# Compile check for design branches (studio-*): flutter analyze only (a couple of minutes).
+# The web build happens once, on main (web.yml); the full Android release build runs by hand
+# (Actions tab -> Run workflow), so a small design change no longer spends 20+ build minutes.
 name: Studio branch check
 
 on:
   push:
     branches: ['studio-*']
+  workflow_dispatch:
+
+concurrency:
+  group: studio-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   check:
@@ -16,10 +22,10 @@ jobs:
           channel: stable
       - run: bash tool/setup.sh
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings lib
-      - run: flutter build web --release --base-href /app-sim/ --dart-define=BZ_PLATFORM=https://bluezoneos.com
 
   # Android release build as the platform does it: the app's own PKCS12 key + Firebase (dummy project)
   android:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

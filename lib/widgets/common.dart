@@ -246,7 +246,9 @@ Future<void> quickAdd(BuildContext context, Product p) async {
     final msg = await context.read<CartState>().add(p.id);
     if (context.mounted) {
       CartFx.celebrate(context, p.image, from: from);
-      toast(context, msg.isNotEmpty ? msg : s.t('تمت الإضافة إلى السلة', 'Added to cart'), icon: Icons.shopping_bag_outlined);
+      // as on the product page: «تمت الإضافة إلى سلتك» with «متابعة التسوق» / «عرض السلة»
+      if (msg.isNotEmpty) toast(context, msg, icon: Icons.shopping_bag_outlined);
+      showAddedSheet(context, p, const []);
     }
   } on ApiException catch (e) {
     if (!context.mounted) return;

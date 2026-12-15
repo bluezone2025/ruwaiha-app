@@ -7,6 +7,11 @@ on:
   push:
     branches: [main]
 
+# two changes one after the other: only the newest one is built
+concurrency:
+  group: app-sim
+  cancel-in-progress: true
+
 jobs:
   web:
     runs-on: ubuntu-latest
@@ -23,5 +28,5 @@ jobs:
         with:
           name: app-sim
           # kept 7 days only: GitHub's artifact space is limited and the platform keeps its own copy
-          retention-days: 7
+          retention-days: 2
           path: build/web
