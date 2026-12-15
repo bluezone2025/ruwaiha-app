@@ -60,6 +60,20 @@ class _ProductScreenState extends State<ProductScreen> {
   bool adding = false;
   final galleryKey = GlobalKey();
 
+  /// The page has scrolled past the picture: a white strip under the phone's clock and battery.
+  bool _cover = false;
+
+  /// «+» at the end of what can be bought: say why it does not go up.
+  void _qtyLimit(AppState s, Product prod) {
+    final max = _maxPer(prod);
+    final stock = stockOf(prod);
+    if (max > 0 && (stock <= 0 || max < stock)) {
+      toast(context, s.t('الحد الأقصى $max ${max == 1 ? 'قطعة' : 'قطع'} لكل طلب', 'Up to $max per order'));
+    } else {
+      toast(context, s.t(stock == 1 ? 'المتوفر قطعة واحدة فقط' : 'المتوفر $stock قطع فقط', stock == 1 ? 'Only 1 piece available' : 'Only $stock available'));
+    }
+  }
+
   /// The website's choices for this product: options (e.g. colour) and their combinations with each
   /// one's price and stock; the wrapping list and gift cards (Booo).
   List<Map<String, dynamic>> options = [], variants = [], wraps = [];
@@ -228,9 +242,18 @@ class _ProductScreenState extends State<ProductScreen> {
           child: c,
         );
 
+    final top = MediaQuery.of(context).padding.top;
+    final picH = MediaQuery.of(context).size.width + 24;
     return Scaffold(
       backgroundColor: BK.bg,
-      body: ListView(padding: const EdgeInsets.only(bottom: 120), physics: const BouncingScrollPhysics(), children: [
+      body: Stack(children: [
+        NotificationListener<ScrollNotification>(
+          onNotification: (n) {
+            final c = n.metrics.axis == Axis.vertical && n.metrics.pixels > picH - top - 40;
+            if (c != _cover) setState(() => _cover = c);
+            return false;
+          },
+          child: ListView(padding: const EdgeInsets.only(bottom: 120), physics: const BouncingScrollPhysics(), children: [
         // the app design: the picture across the whole screen (swipe for the others), round buttons on it
         SizedBox(
           key: galleryKey,
@@ -434,6 +457,21 @@ class _ProductScreenState extends State<ProductScreen> {
           ),
         ),
       ]),
+        ),
+        // under the clock and battery once the picture has gone up: the page's own colour, not the words
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: IgnorePointer(
+            child: AnimatedOpacity(
+              opacity: _cover ? 1 : 0,
+              duration: const Duration(milliseconds: 180),
+              child: Container(height: top, decoration: const BoxDecoration(color: BK.bg, boxShadow: [BoxShadow(color: Color(0x12000000), blurRadius: 8, offset: Offset(0, 2))])),
+            ),
+          ),
+        ),
+      ]),
       // the bar fixed at the bottom on phones: quantity · add • price · share · WhatsApp
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(
@@ -447,7 +485,7 @@ class _ProductScreenState extends State<ProductScreen> {
             padding: const EdgeInsets.all(6),
             decoration: BoxDecoration(color: BK.main, borderRadius: BorderRadius.circular(BK.r(16))),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              _qtyBtn('+', out || qty >= stockOf(prod) || (_maxPer(prod) > 0 && qty >= _maxPer(prod)) ? null : () => setState(() => qty++)),
+              _qtyBtn('+', out ? null : (qty >= stockOf(prod) || (_maxPer(prod) > 0 && qty >= _maxPer(prod)) ? () => _qtyLimit(s, prod) : () => setState(() => qty++)), dim: out || qty >= stockOf(prod) || (_maxPer(prod) > 0 && qty >= _maxPer(prod))),
               SizedBox(width: 40, child: Text('$qty', textAlign: TextAlign.center, style: BK.t(BK.md, w: FontWeight.w900))),
               _qtyBtn('−', qty > 1 ? () => setState(() => qty--) : null),
             ]),
@@ -463,7 +501,10 @@ class _ProductScreenState extends State<ProductScreen> {
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
                         if (!out) const Icon(Icons.shopping_cart_outlined, size: 20, color: BK.ink),
                         if (!out) const SizedBox(width: 6),
-                        Text(out ? (prod.comingSoon ? s.t('قريباً', 'Soon') : s.t('نفدت الكمية', 'Sold out')) : '${s.t('أضف', 'Add')}  •  ${BK.kwd(price * qty + wrapsTotal, s.ar)}'),
+                        Text(
+                          out ? (prod.comingSoon ? s.t('قريباً', 'Soon') : s.t('نفدت الكمية', 'Sold out')) : '${s.t('أضف', 'Add')}  •  ${BK.kwd(price * qty + wrapsTotal, s.ar)}',
+                          style: BK.t(BK.base, w: FontWeight.w900, color: BK.ink),
+                        ),
                       ]),
                     ),
             ),
@@ -485,10 +526,10 @@ class _ProductScreenState extends State<ProductScreen> {
     );
   }
 
-  Widget _qtyBtn(String t, VoidCallback? onTap) => GestureDetector(
+  Widget _qtyBtn(String t, VoidCallback? onTap, {bool? dim}) => GestureDetector(
         onTap: onTap,
         child: Opacity(
-          opacity: onTap == null ? .45 : 1,
+          opacity: (dim ?? onTap == null) ? .45 : 1,
           child: Container(
             width: 36,
             height: 36,
@@ -555,16 +596,12 @@ class _ProductScreenState extends State<ProductScreen> {
             decoration: BoxDecoration(borderRadius: BorderRadius.circular(BK.r(16)), border: Border.all(color: BK.line)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               _pieceHead(i, wrapIds.length > 1 ? s.t('القطعة ${i + 1}', 'Piece ${i + 1}') : s.t('قطعتك', 'Your piece')),
-              GridView.count(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                crossAxisCount: 4,
-                mainAxisSpacing: 8,
-                crossAxisSpacing: 8,
-                childAspectRatio: .62,
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
                 children: [
                   for (final w in wraps)
-                    GestureDetector(
+                    SizedBox(width: 86, child: GestureDetector(
                       onTap: () => setState(() => wrapIds[i] = asInt(w['id'])),
                       child: Stack(clipBehavior: Clip.none, children: [
                         Container(
@@ -589,7 +626,7 @@ class _ProductScreenState extends State<ProductScreen> {
                                   : ('${w['cls']}' == 'none' ? Text('⊘', style: BK.t(20, color: BK.mute)) : const SizedBox()),
                             ),
                             const SizedBox(height: 6),
-                            Text('${w['name']}', maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: BK.t(11, w: FontWeight.w800)),
+                            SizedBox(height: 30, child: Center(child: Text('${w['name']}', maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: BK.t(11, w: FontWeight.w800, height: 1.3)))),
                             Text(asDouble(w['price']) > 0 ? '+${asDouble(w['price']).toStringAsFixed(3)}' : s.t('مجاناً', 'Free'), style: BK.t(10.5, color: BK.mute)),
                           ]),
                         ),
@@ -606,7 +643,7 @@ class _ProductScreenState extends State<ProductScreen> {
                             ),
                           ),
                       ]),
-                    ),
+                    )),
                 ],
               ),
             ]),
@@ -632,18 +669,43 @@ class _ProductScreenState extends State<ProductScreen> {
               _pieceHead(i, gifts.length > 1 ? s.t('القطعة ${i + 1}', 'Piece ${i + 1}') : s.t('قطعتك', 'Your piece')),
               GestureDetector(
                 onTap: () => setState(() => gifts[i] = !gifts[i]),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(BK.r(12)), border: Border.all(color: BK.line)),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+                  decoration: BoxDecoration(
+                    color: gifts[i] ? BK.main : const Color(0xFFF7F7F5),
+                    borderRadius: BorderRadius.circular(BK.r(16)),
+                    border: Border.all(color: gifts[i] ? BK.ink : BK.line, width: gifts[i] ? 1.5 : 1),
+                  ),
                   child: Row(children: [
-                    Icon(gifts[i] ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded, size: 19, color: BK.ink),
-                    const SizedBox(width: 8),
-                    Expanded(child: Text(s.t('أرسل هذه اللعبة كهدية', 'Send this toy as a gift'), style: BK.t(13, w: FontWeight.w700))),
+                    Container(
+                      width: 42,
+                      height: 42,
+                      alignment: Alignment.center,
+                      decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                      child: const Text('🎁', style: TextStyle(fontSize: 20)),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(s.t('أرسلها كهدية', 'Send it as a gift'), style: BK.t(14, w: FontWeight.w900)),
+                        const SizedBox(height: 2),
+                        Text(s.t('نطبع رسالتك على بطاقة مع اللعبة', 'We print your words on a card with the toy'), style: BK.t(11.5, color: BK.mute, w: FontWeight.w600)),
+                      ]),
+                    ),
+                    Switch.adaptive(
+                      value: gifts[i],
+                      activeColor: Colors.white,
+                      activeTrackColor: BK.ink,
+                      onChanged: (v) => setState(() => gifts[i] = v),
+                    ),
                   ]),
                 ),
               ),
               if (gifts[i]) ...[
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
+                Text(s.t('رسالة البطاقة', 'The card\'s words'), style: BK.t(12.5, w: FontWeight.w800)),
+                const SizedBox(height: 6),
                 TextField(
                   controller: msgs[i],
                   maxLength: 200,
@@ -782,7 +844,7 @@ class _ProductScreenState extends State<ProductScreen> {
               padding: const EdgeInsets.all(8),
               child: _Circle(
                 icon: fav ? Icons.favorite : Icons.favorite_border,
-                color: fav ? RColors.brown : RColors.ink,
+                color: fav ? RColors.brownInk : RColors.ink,
                 onTap: () => toggleWish(context, prod.id),
               ),
             ),
@@ -868,7 +930,7 @@ class _ProductScreenState extends State<ProductScreen> {
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                         decoration: BoxDecoration(color: const Color(0x0F6B1024), borderRadius: BorderRadius.circular(20)),
                         child: Text(_audience(prod, s.ar).isNotEmpty ? _audience(prod, s.ar) : prod.categoryTitle(s.ar),
-                            style: const TextStyle(color: RColors.brown, fontWeight: FontWeight.w500, fontSize: 11.5)),
+                            style: const TextStyle(color: RColors.brownInk, fontWeight: FontWeight.w500, fontSize: 11.5)),
                       ),
                     const Spacer(),
                     _StockPill(prod),
@@ -907,7 +969,7 @@ class _ProductScreenState extends State<ProductScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                       decoration: BoxDecoration(color: RColors.sandSoft, borderRadius: BorderRadius.circular(14), border: Border.all(color: RColors.line)),
                       child: Row(children: [
-                        const Icon(Icons.local_shipping_outlined, size: 20, color: RColors.brown),
+                        const Icon(Icons.local_shipping_outlined, size: 20, color: RColors.brownInk),
                         const SizedBox(width: 10),
                         Expanded(child: Text(_pt('note', s.ar), style: const TextStyle(color: RColors.ink, fontWeight: FontWeight.w600, fontSize: 12.5))),
                       ]),
@@ -931,14 +993,14 @@ class _ProductScreenState extends State<ProductScreen> {
                               decoration: BoxDecoration(
                                 color: on ? const Color(0x0F6B1024) : Colors.white,
                                 borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: on ? RColors.brown : RColors.line, width: on ? 1.4 : 1),
+                                border: Border.all(color: on ? RColors.brownInk : RColors.line, width: on ? 1.4 : 1),
                               ),
                               child: Row(mainAxisSize: MainAxisSize.min, children: [
                                 if (o['color'] == true && RegExp(r'^[0-9a-fA-F]{6}$').hasMatch(hex)) ...[
                                   Container(width: 14, height: 14, decoration: BoxDecoration(color: Color(int.parse('FF$hex', radix: 16)), shape: BoxShape.circle, border: Border.all(color: RColors.line))),
                                   const SizedBox(width: 6),
                                 ],
-                                Text('${s.ar ? v['value_ar'] : v['value_en']}', style: TextStyle(fontSize: 13, fontWeight: on ? FontWeight.w600 : FontWeight.w400, color: on ? RColors.brown : RColors.ink)),
+                                Text('${s.ar ? v['value_ar'] : v['value_en']}', style: TextStyle(fontSize: 13, fontWeight: on ? FontWeight.w600 : FontWeight.w400, color: on ? RColors.brownInk : RColors.ink)),
                               ]),
                             ),
                           );
@@ -972,10 +1034,10 @@ class _ProductScreenState extends State<ProductScreen> {
                             decoration: BoxDecoration(
                               color: on ? const Color(0x0F6B1024) : Colors.white,
                               borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: on ? RColors.brown : RColors.line, width: on ? 1.4 : 1),
+                              border: Border.all(color: on ? RColors.brownInk : RColors.line, width: on ? 1.4 : 1),
                             ),
                             child: Text(name.isEmpty ? '#${c['id']}' : name,
-                                style: TextStyle(fontSize: 13, fontWeight: on ? FontWeight.w500 : FontWeight.w400, color: out ? RColors.muted : (on ? RColors.brown : RColors.ink))),
+                                style: TextStyle(fontSize: 13, fontWeight: on ? FontWeight.w500 : FontWeight.w400, color: out ? RColors.muted : (on ? RColors.brownInk : RColors.ink))),
                           ),
                         );
                       }).toList(),
@@ -1302,7 +1364,7 @@ Future<void> showAddedSheet(BuildContext context, Product p, List<Product> sugge
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Row(children: [
-              const Icon(Icons.auto_awesome_rounded, size: 18, color: RColors.brown),
+              const Icon(Icons.auto_awesome_rounded, size: 18, color: RColors.brownInk),
               const SizedBox(width: 6),
               Text(s.t('اقتراحات تكمّل اختيارك', 'Picked to go with it'), style: TX.title.copyWith(color: RColors.ink)),
             ]),

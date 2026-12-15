@@ -121,7 +121,7 @@ class _PaymentWebViewState extends State<PaymentWebView> {
         title: Text(s.t('الدفع الآمن', 'Secure payment')),
         leading: IconButton(icon: const Icon(Icons.close_rounded), onPressed: () => finish(false)),
         bottom: progress < 100
-            ? PreferredSize(preferredSize: const Size.fromHeight(3), child: LinearProgressIndicator(value: progress / 100, color: RColors.brown, backgroundColor: RColors.sand))
+            ? PreferredSize(preferredSize: const Size.fromHeight(3), child: LinearProgressIndicator(value: progress / 100, color: RColors.brownInk, backgroundColor: RColors.sand))
             : null,
       ),
       body: WebViewWidget(controller: ctrl),
@@ -189,7 +189,7 @@ class OrderDoneScreen extends StatelessWidget {
                     nav.popUntil((r) => r.isFirst);
                     nav.push(MaterialPageRoute(builder: (_) => const OrdersScreen()));
                   },
-                  child: Text(s.t('عرض طلباتي', 'View my orders'), style: const TextStyle(color: RColors.brown, fontWeight: FontWeight.w500)),
+                  child: Text(s.t('عرض طلباتي', 'View my orders'), style: const TextStyle(color: RColors.brownInk, fontWeight: FontWeight.w500)),
                 ),
               ],
             ]),

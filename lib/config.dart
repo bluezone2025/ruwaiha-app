@@ -30,6 +30,10 @@ class AppConfig {
 /// built-in burgundy identity (names kept so every screen follows it).
 class RColors {
   static const Color brown = TokColor('primary', 0xFF6B1024); // buttons, accents
+  /// [brown] for writing and lines on white: the text colour instead when [brown] is too light to read.
+  static const Color brownInk = TokColor('primaryInk', 0xFF6B1024);
+  /// The writing on a [brown] button: white on a dark colour, the text colour on a light one.
+  static const Color onBrown = TokColor('onPrimary', 0xFFFFFFFF);
   static const Color brownDark = TokColor('hero', 0xFF3B0813); // dark burgundy
   static const Color sand = TokColor('background', 0xFFF7F3EE); // header
   static const Color sandSoft = TokColor('background', 0xFFFAF7F2);

@@ -82,7 +82,7 @@ class _CartScreenState extends State<CartScreen> {
                 width: 68,
                 height: 68,
                 decoration: const BoxDecoration(color: Color(0x146B1024), shape: BoxShape.circle),
-                child: const Icon(Icons.shopping_bag_outlined, color: RColors.brown, size: 32),
+                child: const Icon(Icons.shopping_bag_outlined, color: RColors.brownInk, size: 32),
               ),
             ),
           ),
@@ -109,7 +109,7 @@ class _CartScreenState extends State<CartScreen> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   child: Row(children: [
-                    const Icon(Icons.auto_awesome_rounded, size: 18, color: RColors.brown),
+                    const Icon(Icons.auto_awesome_rounded, size: 18, color: RColors.brownInk),
                     const SizedBox(width: 6),
                     Text(s.t('قد يعجبك مع طلبك', 'Goes well with your order'), style: TX.title.copyWith(color: RColors.ink)),
                   ]),
@@ -718,13 +718,13 @@ class _CartScreenState extends State<CartScreen> {
                                     child: Padding(
                                       padding: const EdgeInsets.symmetric(vertical: 4),
                                       child: Text(s.t('تعديل التغليف والإهداء', 'Edit wrapping and gifting'),
-                                          style: const TextStyle(color: RColors.brown, fontWeight: FontWeight.w700, fontSize: 12.5, decoration: TextDecoration.underline)),
+                                          style: const TextStyle(color: RColors.brownInk, fontWeight: FontWeight.w700, fontSize: 12.5, decoration: TextDecoration.underline)),
                                     ),
                                   ),
                               ],
                               const SizedBox(height: 10),
                               Row(children: [
-                                Expanded(child: Text(money(line, s.ar), style: TX.price.copyWith(color: RColors.brown, fontSize: 14.5))),
+                                Expanded(child: Text(money(line, s.ar), style: TX.price.copyWith(color: RColors.brownInk, fontSize: 14.5))),
                                 QtyStepper(
                                   height: 40,
                                   value: qty,

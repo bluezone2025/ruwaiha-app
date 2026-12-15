@@ -62,9 +62,9 @@ class SectionTitle extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 28, 16, 14),
       child: Column(children: [
         Row(mainAxisSize: MainAxisSize.min, children: [
-          const Icon(Icons.spa_outlined, size: 15, color: RColors.brown),
+          const Icon(Icons.spa_outlined, size: 15, color: RColors.brownInk),
           const SizedBox(width: 6),
-          Text(AppConfig.appName, style: const TextStyle(color: RColors.brown, fontSize: 12.5, fontWeight: FontWeight.w500)),
+          Text(AppConfig.appName, style: const TextStyle(color: RColors.brownInk, fontSize: 12.5, fontWeight: FontWeight.w500)),
         ]),
         const SizedBox(height: 4),
         Text(title, textAlign: TextAlign.center, style: TX.section.copyWith(color: RColors.ink)),
@@ -73,7 +73,7 @@ class SectionTitle extends StatelessWidget {
           Text(subtitle!, textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, color: RColors.muted)),
         ],
         if (action != null)
-          TextButton(onPressed: onAction, child: Text(action!, style: const TextStyle(color: RColors.brown, fontWeight: FontWeight.w500))),
+          TextButton(onPressed: onAction, child: Text(action!, style: const TextStyle(color: RColors.brownInk, fontWeight: FontWeight.w500))),
       ]),
     );
   }
@@ -146,7 +146,7 @@ class ProductCard extends StatelessWidget {
                   start: 8,
                   child: _RoundIcon(
                     icon: fav ? Icons.favorite : Icons.favorite_border,
-                    color: fav ? RColors.brown : RColors.ink,
+                    color: fav ? RColors.brownInk : RColors.ink,
                     onTap: () => toggleWish(context, p.id),
                   ),
                 ),
@@ -185,7 +185,7 @@ class ProductCard extends StatelessWidget {
                           width: small ? 28 : 34,
                           height: small ? 28 : 34,
                           decoration: const BoxDecoration(color: RColors.brown, shape: BoxShape.circle),
-                          child: Icon(Icons.shopping_bag_outlined, size: small ? 14 : 17, color: Colors.white),
+                          child: Icon(Icons.shopping_bag_outlined, size: small ? 14 : 17, color: RColors.onBrown),
                         ),
                       ),
                     ),
@@ -292,7 +292,7 @@ void toast(BuildContext context, String msg, {bool error = false, IconData? icon
 class Loading extends StatelessWidget {
   const Loading({super.key});
   @override
-  Widget build(BuildContext context) => const Center(child: Padding(padding: EdgeInsets.all(32), child: CircularProgressIndicator(color: RColors.brown)));
+  Widget build(BuildContext context) => const Center(child: Padding(padding: EdgeInsets.all(32), child: CircularProgressIndicator(color: RColors.brownInk)));
 }
 
 class EmptyState extends StatelessWidget {
@@ -311,7 +311,7 @@ class EmptyState extends StatelessWidget {
             width: 84,
             height: 84,
             decoration: const BoxDecoration(color: RColors.sand, shape: BoxShape.circle),
-            child: Icon(icon, size: 38, color: RColors.brown),
+            child: Icon(icon, size: 38, color: RColors.brownInk),
           ),
           const SizedBox(height: 16),
           Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 15, fontWeight: TX.medium, color: RColors.ink)),
@@ -347,7 +347,7 @@ ButtonStyle darkButton() => ElevatedButton.styleFrom(
 
 ButtonStyle brownButton() => ElevatedButton.styleFrom(
       backgroundColor: RColors.brown,
-      foregroundColor: Colors.white,
+      foregroundColor: RColors.onBrown,
       disabledBackgroundColor: const Color(0xFFD9CFC7),
       elevation: 0,
       minimumSize: const Size(140, 54),
@@ -372,5 +372,5 @@ InputDecoration field(String label, {IconData? icon}) => InputDecoration(
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: RColors.line)),
       enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: RColors.line)),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: RColors.brown, width: 1.3)),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: RColors.brownInk, width: 1.3)),
     );

@@ -65,7 +65,7 @@ class HomeFooter extends StatelessWidget {
                 color: dark ? const Color(0x1FFFFFFF) : RColors.surface,
                 border: Border.all(color: dark ? const Color(0x33FFFFFF) : const Color(0x1A000000)),
               ),
-              child: Icon(l.$1, size: 20, color: dark ? Colors.white : RColors.brown),
+              child: Icon(l.$1, size: 20, color: dark ? Colors.white : RColors.brownInk),
             ),
           ),
         );
@@ -171,7 +171,7 @@ class HomeFooter extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
                   decoration: BoxDecoration(color: RColors.surface, borderRadius: BorderRadius.circular(Tokens.r(14)), border: Border.all(color: const Color(0x14000000))),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(l.$1, size: 18, color: RColors.brown),
+                    Icon(l.$1, size: 18, color: RColors.brownInk),
                     const SizedBox(width: 8),
                     Text(l.$2, style: AppFonts.style(size: 13, weight: FontWeight.w500, color: RColors.ink)),
                   ]),
@@ -210,7 +210,7 @@ class HomeFooter extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
       child: Column(children: [
-        Container(width: 40, height: 1, color: RColors.brown),
+        Container(width: 40, height: 1, color: RColors.brownInk),
         const SizedBox(height: 18),
         logoOrName(RColors.ink),
         if (about.isNotEmpty) ...[
