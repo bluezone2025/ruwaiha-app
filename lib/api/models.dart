@@ -89,6 +89,18 @@ class Product {
 class Category {
   final Map<String, dynamic> raw;
   Category(this.raw);
+
+  /// The sections the website shows: when the store marks its sections with a theme (Booo: «booo»),
+  /// the ones of another theme (an old one, «booo_old») are left out.
+  static List<Category> shown(Iterable<dynamic> list) {
+    final all = list.map((e) => Category(e is Map<String, dynamic> ? e : Map<String, dynamic>.from(e as Map))).toList();
+    final themes = all.map((c) => '${c.raw['theme_key'] ?? ''}').where((t) => t.isNotEmpty && t != 'null').toSet();
+    if (!themes.contains('booo')) return all;
+    return all.where((c) {
+      final t = '${c.raw['theme_key'] ?? ''}';
+      return t == 'booo' || t.isEmpty || t == 'null';
+    }).toList();
+  }
   int get id => asInt(raw['id']);
   String title(bool ar) => '${(ar ? raw['title_ar'] : raw['title_en']) ?? raw['title_ar'] ?? ''}';
   String get image => _img(raw);

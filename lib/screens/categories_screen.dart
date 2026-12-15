@@ -50,7 +50,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     });
     try {
       final r = await ApiClient.instance.get('/categories');
-      cats = asList(dig(r, ['data', 'categories']) ?? r['data']).map(Category.new).toList();
+      cats = Category.shown(asList(dig(r, ['data', 'categories']) ?? r['data']));
     } on ApiException catch (e) {
       error = e.message;
     } catch (_) {
@@ -250,7 +250,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
           : error != null
               ? ErrorRetry(error == 'x' ? s.t('تعذر التحميل', 'Could not load') : error!, load)
               : RefreshIndicator(
-                  color: RColors.brown,
+                  color: RColors.brownInk,
                   onRefresh: load,
                   child: ListView(
                     padding: const EdgeInsets.all(16),

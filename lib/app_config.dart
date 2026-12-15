@@ -48,6 +48,12 @@ class Tokens {
     if (direct != null) return direct;
     final primary = _live['primary'], hero = _live['hero'], text = _live['text'];
     switch (k) {
+      case 'primaryInk':
+        if (primary == null) return null;
+        return primary.computeLuminance() > .45 ? (text ?? const Color(0xFF1A1817)) : primary;
+      case 'onPrimary':
+        if (primary == null) return null;
+        return primary.computeLuminance() > .5 ? (text ?? const Color(0xFF1A1817)) : Colors.white;
       case 'heroLight':
         return primary == null ? null : Color.lerp(primary, Colors.white, .06);
       case 'heroDeep':

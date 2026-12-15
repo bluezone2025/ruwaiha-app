@@ -142,7 +142,7 @@ class _PagedProductsState extends State<PagedProducts> {
   Future<void> _loadCats() async {
     try {
       final r = await ApiClient.instance.get('/categories');
-      final got = asList(dig(r, ['data', 'categories']) ?? r['data']).map(Category.new).toList();
+      final got = Category.shown(asList(dig(r, ['data', 'categories']) ?? r['data']));
       if (mounted) setState(() => cats = got);
     } catch (_) {}
   }
@@ -320,7 +320,7 @@ class _PagedProductsState extends State<PagedProducts> {
                 min: 0,
                 max: hi,
                 divisions: 20,
-                activeColor: RColors.brown,
+                activeColor: RColors.brownInk,
                 inactiveColor: RD.stone200,
                 onChanged: (v) => setSheet(() => range = v),
               ),
@@ -329,7 +329,7 @@ class _PagedProductsState extends State<PagedProducts> {
             if (only == null && FilterLook.on('sale'))
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
-                activeColor: RColors.brown,
+                activeColor: RColors.brownInk,
                 title: Text(s.t('العروض فقط', 'On sale only'), style: rf(14)),
                 value: f.sale,
                 onChanged: (v) => setSheet(() => f.sale = v),
@@ -337,7 +337,7 @@ class _PagedProductsState extends State<PagedProducts> {
             if (only == null && FilterLook.on('stock'))
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
-                activeColor: RColors.brown,
+                activeColor: RColors.brownInk,
                 title: Text(s.t('المتوفر فقط', 'In stock only'), style: rf(14)),
                 value: f.stock,
                 onChanged: (v) => setSheet(() => f.stock = v),
@@ -430,19 +430,19 @@ class _PagedProductsState extends State<PagedProducts> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          border: Border.all(color: on ? RColors.brown : RD.stone200),
+          border: Border.all(color: on ? RColors.brownInk : RD.stone200),
           borderRadius: BorderRadius.circular(20),
           color: on ? const Color(0x0F6B1024) : Colors.white,
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          if (icon != null) ...[Icon(icon, size: 17, color: on ? RColors.brown : RD.charcoal), const SizedBox(width: 6)],
-          Text(label, style: rf(12.5, weight: FontWeight.w500, color: on ? RColors.brown : RD.charcoal)),
+          if (icon != null) ...[Icon(icon, size: 17, color: on ? RColors.brownInk : RD.charcoal), const SizedBox(width: 6)],
+          Text(label, style: rf(12.5, weight: FontWeight.w500, color: on ? RColors.brownInk : RD.charcoal)),
           if (badge > 0) ...[
             const SizedBox(width: 6),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
               decoration: BoxDecoration(color: RColors.brown, borderRadius: BorderRadius.circular(10)),
-              child: Text('$badge', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600)),
+              child: Text('$badge', style: const TextStyle(color: RColors.onBrown, fontSize: 11, fontWeight: FontWeight.w600)),
             ),
           ],
         ]),
@@ -501,7 +501,7 @@ class _PagedProductsState extends State<PagedProducts> {
             if (filter.active)
               InkWell(
                 onTap: () => apply(ProductFilter()),
-                child: Text(s.t('مسح الفلاتر', 'Clear filters'), style: rf(12.5, weight: FontWeight.w500, color: RColors.brown)),
+                child: Text(s.t('مسح الفلاتر', 'Clear filters'), style: rf(12.5, weight: FontWeight.w500, color: RColors.brownInk)),
               ),
           ]),
         ),
@@ -882,7 +882,7 @@ class _PagedProductsState extends State<PagedProducts> {
     if (items.isEmpty && error != null) return ErrorRetry(error == 'x' ? s.t('تعذر التحميل', 'Could not load') : error!, reset);
     if (items.isEmpty && !filter.active) return EmptyState(icon: Icons.inventory_2_outlined, title: s.t('لا توجد منتجات هنا حاليًا', 'No products here yet'));
     return RefreshIndicator(
-      color: RColors.brown,
+      color: RColors.brownInk,
       onRefresh: reset,
       child: CustomScrollView(controller: scroll, physics: const AlwaysScrollableScrollPhysics(), slivers: [
         if (widget.header != null) SliverToBoxAdapter(child: widget.header!),
@@ -923,10 +923,10 @@ class _Chip extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
           color: on ? RColors.brown : Colors.white,
-          border: Border.all(color: on ? RColors.brown : RD.stone200),
+          border: Border.all(color: on ? RColors.brownInk : RD.stone200),
           borderRadius: BorderRadius.circular(20),
         ),
-        child: Text(label, style: rf(12.5, weight: FontWeight.w500, color: on ? Colors.white : RD.charcoal)),
+        child: Text(label, style: rf(12.5, weight: FontWeight.w500, color: on ? RColors.onBrown : RD.charcoal)),
       ),
     );
   }

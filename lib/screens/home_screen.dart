@@ -138,7 +138,7 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       final r = await ApiClient.instance.get('/home');
       final d = r['data'] ?? {};
-      cats = asList(d['categories']).map(Category.new).toList();
+      cats = Category.shown(asList(d['categories']));
       fresh = asList(d['new_products']).map(Product.new).toList();
       // Featured banners the store sets in the dashboard outside the top slider (e.g. "after products").
       final extra = asList(d['sliders']).map(Slide.new).where((x) => '${x.raw['placement'] ?? ''}' != 'hero' && (x.image.isNotEmpty || x.poster.isNotEmpty)).toList();
@@ -214,7 +214,10 @@ class _HomeScreenState extends State<HomeScreen> {
         if (mounted) load();
       });
     }
-    if (loading) return const Scaffold(backgroundColor: RD.softCream, body: _HomeSkeleton());
+    if (loading) {
+      final light = BK.live(context) || const {'image', 'light', 'banner'}.contains(BzApp.instance.heroStyle);
+      return Scaffold(backgroundColor: light ? Colors.white : RD.softCream, body: _HomeSkeleton(light: light));
+    }
     if (error != null) return Scaffold(backgroundColor: RD.softCream, body: SafeArea(child: ErrorRetry(error!, load)));
 
     final hero = fresh.take(4).toList();
@@ -1214,10 +1217,38 @@ class _FeaturedAd extends StatelessWidget {
 
 /// Placeholder while the home page loads.
 class _HomeSkeleton extends StatelessWidget {
-  const _HomeSkeleton();
+  final bool light;
+  const _HomeSkeleton({this.light = false});
   @override
   Widget build(BuildContext context) {
     final top = MediaQuery.of(context).padding.top;
+    if (light && BzApp.instance.heroStyle != 'light') {
+      // the Booo look: logo and bell, the search field, the top picture, the sections and a row of cards
+      return Shimmer(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(16, top + 12, 16, 0),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: const [
+            Row(children: [SkeletonBox(width: 96, height: 36, radius: 10), Spacer(), SkeletonBox(width: 40, height: 40, radius: 20)]),
+            SizedBox(height: 14),
+            Row(children: [Expanded(child: SkeletonBox(height: 46, radius: 23)), SizedBox(width: 8), SkeletonBox(width: 46, height: 46, radius: 14)]),
+            SizedBox(height: 16),
+            SkeletonBox(height: 170, radius: 22),
+            SizedBox(height: 24),
+            SkeletonBox(width: 130, height: 18, radius: 8),
+            SizedBox(height: 14),
+            Row(children: [
+              Expanded(child: SkeletonBox(height: 110, radius: 18)),
+              SizedBox(width: 10),
+              Expanded(child: SkeletonBox(height: 110, radius: 18)),
+            ]),
+            SizedBox(height: 24),
+            SkeletonBox(width: 150, height: 18, radius: 8),
+            SizedBox(height: 14),
+            Row(children: [Expanded(child: SkeletonBox(height: 200, radius: 18)), SizedBox(width: 12), Expanded(child: SkeletonBox(height: 200, radius: 18))]),
+          ]),
+        ),
+      );
+    }
     if (BzApp.instance.heroStyle == 'light') {
       // the light top: white header, search field and a banner, all as soft placeholders
       return Shimmer(

@@ -57,7 +57,7 @@ class RuwaihaApp extends StatelessWidget {
     final font = AppFonts.family(s.ar);
     final base = ThemeData(
       useMaterial3: true,
-      colorScheme: ColorScheme.fromSeed(seedColor: RColors.brown, primary: RColors.brown, surface: Colors.white),
+      colorScheme: ColorScheme.fromSeed(seedColor: RColors.brown, primary: RColors.brown, onPrimary: RColors.onBrown, surface: Colors.white),
       scaffoldBackgroundColor: RColors.bg,
       fontFamily: font,
       fontFamilyFallback: AppFonts.fallback(s.ar),
@@ -588,7 +588,7 @@ class _CircleBtn extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
             decoration: BoxDecoration(color: RColors.brown, borderRadius: BorderRadius.circular(10), border: Border.all(color: Colors.white, width: 1.5)),
-            child: Text('$badge', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600)),
+            child: Text('$badge', style: const TextStyle(color: RColors.onBrown, fontSize: 11, fontWeight: FontWeight.w600)),
           ),
         ),
     ]);

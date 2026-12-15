@@ -75,7 +75,7 @@ class BoooCartPill extends StatelessWidget {
   }
 }
 
-/// The site's header row: ☰ (or back) · logo ········ EN · cart.
+/// The app's header row: (back) · logo ········ bell.
 class BoooTopRow extends StatelessWidget {
   final bool back;
   const BoooTopRow({super.key, this.back = false});
@@ -100,14 +100,8 @@ class BoooTopRow extends StatelessWidget {
             child: SizedBox(height: 36, width: 96, child: logo.isEmpty ? Text(AppConfig.appName, style: BK.t(BK.lg, w: FontWeight.w900)) : NetImage(logo, fit: BoxFit.contain)),
           ),
           const Spacer(),
+          // the language is in «حسابي» and the cart in the bottom bar, so the header keeps only the bell
           const BoooBell(),
-          _Round(
-            label: s.ar ? 'English' : 'العربية',
-            onTap: () => s.setLang(s.ar ? 'en' : 'ar'),
-            child: Text(s.ar ? 'EN' : 'ع', style: BK.t(BK.xs, w: FontWeight.w900)),
-          ),
-          const SizedBox(width: 8),
-          const BoooCartPill(),
         ]),
       ),
     );

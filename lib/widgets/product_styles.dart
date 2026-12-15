@@ -101,7 +101,7 @@ class FavButton extends StatelessWidget {
         onTap: () => toggleWish(context, b.p.id),
         child: Padding(
           padding: const EdgeInsets.all(6),
-          child: Icon(b.fav ? Icons.favorite : Icons.favorite_border, size: 17, color: dark ? Colors.white : (b.fav ? RColors.brown : RColors.ink)),
+          child: Icon(b.fav ? Icons.favorite : Icons.favorite_border, size: 17, color: dark ? Colors.white : (b.fav ? RColors.brownInk : RColors.ink)),
         ),
       ),
     );
@@ -138,7 +138,7 @@ class AddCircle extends StatelessWidget {
           width: size,
           height: size,
           decoration: BoxDecoration(color: light ? Colors.white : RColors.brown, shape: BoxShape.circle),
-          child: Icon(Icons.shopping_bag_outlined, size: size * .5, color: light ? RColors.brown : Colors.white),
+          child: Icon(Icons.shopping_bag_outlined, size: size * .5, color: light ? RColors.brownInk : RColors.onBrown),
         ),
       ),
     );
@@ -164,7 +164,7 @@ class AddBar extends StatelessWidget {
           ),
           child: Text(
             p.inStock ? s.t('أضف إلى السلة', 'Add to bag') : (p.comingSoon ? s.t('قريبًا', 'Soon') : s.t('نفدت الكمية', 'Sold out')),
-            style: AppFonts.style(size: 12.5, weight: FontWeight.w500, color: p.inStock ? Colors.white : RColors.muted),
+            style: AppFonts.style(size: 12.5, weight: FontWeight.w500, color: p.inStock ? RColors.onBrown : RColors.muted),
           ),
         ),
       ),
@@ -355,7 +355,7 @@ class LuxeProductCard extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 10),
-        Center(child: Container(width: 26, height: 1, color: RColors.brown)),
+        Center(child: Container(width: 26, height: 1, color: RColors.brownInk)),
         const SizedBox(height: 8),
         Text(p.title(b.ar),
             textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: TX.cardTitle.copyWith(color: RColors.ink, letterSpacing: .3)),

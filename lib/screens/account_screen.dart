@@ -202,7 +202,7 @@ class AccountScreen extends StatelessWidget {
             CircleAvatar(
               radius: 28,
               backgroundColor: Colors.white,
-              child: Text(name.isNotEmpty ? name.characters.first.toUpperCase() : 'R', style: const TextStyle(color: RColors.brown, fontWeight: FontWeight.w600, fontSize: 22)),
+              child: Text(name.isNotEmpty ? name.characters.first.toUpperCase() : 'R', style: const TextStyle(color: RColors.brownInk, fontWeight: FontWeight.w600, fontSize: 22)),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -294,7 +294,7 @@ class _Tile extends StatelessWidget {
           width: 38,
           height: 38,
           decoration: BoxDecoration(color: danger ? const Color(0xFFFBEAE6) : RColors.sand, borderRadius: BorderRadius.circular(11)),
-          child: Icon(icon, color: danger ? RColors.sale : RColors.brown, size: 20),
+          child: Icon(icon, color: danger ? RColors.sale : RColors.brownInk, size: 20),
         ),
         title: Text(text, style: TX.title.copyWith(fontWeight: TX.regular, color: c)),
         trailing: Icon(Directionality.of(context) == TextDirection.rtl ? Icons.chevron_left_rounded : Icons.chevron_right_rounded, color: RColors.muted),
@@ -483,7 +483,7 @@ class ContactScreen extends StatelessWidget {
                         width: 44,
                         height: 44,
                         decoration: BoxDecoration(color: const Color(0x0F6B1024), borderRadius: BorderRadius.circular(14)),
-                        child: Icon(rows[i].$1, color: RColors.brown, size: 21),
+                        child: Icon(rows[i].$1, color: RColors.brownInk, size: 21),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
@@ -657,7 +657,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
               : orders.isEmpty
                   ? EmptyState(icon: Icons.receipt_long_outlined, title: s.t('لا توجد طلبات حتى الآن', 'No orders yet'))
                   : RefreshIndicator(
-                      color: RColors.brown,
+                      color: RColors.brownInk,
                       onRefresh: load,
                       child: ListView.separated(
                         padding: const EdgeInsets.all(16),
@@ -676,7 +676,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                   width: 44,
                                   height: 44,
                                   decoration: BoxDecoration(color: RColors.sand, borderRadius: BorderRadius.circular(12)),
-                                  child: const Icon(Icons.inventory_2_outlined, color: RColors.brown),
+                                  child: const Icon(Icons.inventory_2_outlined, color: RColors.brownInk),
                                 ),
                                 const SizedBox(width: 12),
                                 Expanded(
@@ -686,7 +686,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                   ]),
                                 ),
                                 Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                                  Text(money(asDouble(o['total']), s.ar), style: const TextStyle(fontWeight: FontWeight.w600, color: RColors.brown)),
+                                  Text(money(asDouble(o['total']), s.ar), style: const TextStyle(fontWeight: FontWeight.w600, color: RColors.brownInk)),
                                   StatusChip('${o['status'] ?? ''}'),
                                 ]),
                               ]),

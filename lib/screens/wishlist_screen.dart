@@ -27,7 +27,7 @@ class WishlistScreen extends StatelessWidget {
               onTap: () => ensureSignedIn(context),
             )
           : RefreshIndicator(
-              color: RColors.brown,
+              color: RColors.brownInk,
               onRefresh: wish.refresh,
               child: items.isEmpty
                   ? ListView(children: [

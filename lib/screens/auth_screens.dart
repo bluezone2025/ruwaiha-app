@@ -134,7 +134,7 @@ InputDecoration _input(String label, IconData icon, {Widget? suffix}) => CartSta
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
       enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0x00000000))),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: RColors.brown, width: 1.3)),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: RColors.brownInk, width: 1.3)),
       errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: RColors.sale)),
       focusedErrorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: RColors.sale, width: 1.3)),
     );
@@ -250,7 +250,7 @@ class _LoginScreenState extends State<LoginScreen> {
           alignment: AlignmentDirectional.centerEnd,
           child: TextButton(
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ForgotPasswordScreen(email: email.text.trim()))),
-            child: Text(s.t('نسيت كلمة المرور؟', 'Forgot password?'), style: booo ? BK.t(BK.xs, color: BK.mute) : const TextStyle(color: RColors.brown, fontWeight: FontWeight.w500, fontSize: 13)),
+            child: Text(s.t('نسيت كلمة المرور؟', 'Forgot password?'), style: booo ? BK.t(BK.xs, color: BK.mute) : const TextStyle(color: RColors.brownInk, fontWeight: FontWeight.w500, fontSize: 13)),
           ),
         ),
         const SizedBox(height: 6),
@@ -402,7 +402,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           Text(booo ? s.t('لديك حساب بالفعل؟', 'Already have an account?') : s.t('لديك حساب؟', 'Have an account?'), style: booo ? BK.t(BK.xs, color: BK.mute) : const TextStyle(color: RColors.muted, fontSize: 13)),
           TextButton(
             onPressed: () => Navigator.of(context).maybePop(),
-            child: Text(s.t('تسجيل الدخول', 'Sign in'), style: booo ? BK.t(BK.xs, w: FontWeight.w900) : const TextStyle(color: RColors.brown, fontWeight: FontWeight.w500, fontSize: 13)),
+            child: Text(s.t('تسجيل الدخول', 'Sign in'), style: booo ? BK.t(BK.xs, w: FontWeight.w900) : const TextStyle(color: RColors.brownInk, fontWeight: FontWeight.w500, fontSize: 13)),
           ),
         ]),
       ],

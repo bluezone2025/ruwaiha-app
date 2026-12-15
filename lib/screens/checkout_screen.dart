@@ -327,7 +327,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(color: RColors.sandSoft, borderRadius: BorderRadius.circular(14), border: Border.all(color: RColors.line)),
                     child: Row(children: [
-                      const Icon(Icons.local_shipping_outlined, size: 20, color: RColors.brown),
+                      const Icon(Icons.local_shipping_outlined, size: 20, color: RColors.brownInk),
                       const SizedBox(width: 8),
                       Expanded(child: Text(cutoff, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5))),
                     ]),
@@ -438,7 +438,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         .map((t) => RadioListTile<String>(
                               value: '${t['value']}',
                               groupValue: deliveryType,
-                              activeColor: RColors.brown,
+                              activeColor: RColors.brownInk,
                               contentPadding: EdgeInsets.zero,
                               onChanged: (v) => setState(() => deliveryType = v),
                               title: Text('${(s.ar ? t['description_ar'] : t['description_en']) ?? t['description'] ?? t['value']}', style: const TextStyle(fontWeight: FontWeight.w500)),
@@ -451,7 +451,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   RadioListTile<String>(
                     value: 'online',
                     groupValue: payment,
-                    activeColor: RColors.brown,
+                    activeColor: RColors.brownInk,
                     contentPadding: EdgeInsets.zero,
                     onChanged: (v) => setState(() => payment = v!),
                     title: Text(site ? s.t('دفع إلكتروني', 'Online payment') : s.t('الدفع الإلكتروني (كي نت / بطاقة)', 'Online payment (KNET / card)'), style: const TextStyle(fontWeight: FontWeight.w500)),
@@ -461,7 +461,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   RadioListTile<String>(
                     value: 'cash',
                     groupValue: payment,
-                    activeColor: RColors.brown,
+                    activeColor: RColors.brownInk,
                     contentPadding: EdgeInsets.zero,
                     onChanged: (v) => setState(() => payment = v!),
                     title: Text(s.t('الدفع عند الاستلام', 'Cash on delivery'), style: const TextStyle(fontWeight: FontWeight.w500)),
