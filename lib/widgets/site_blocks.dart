@@ -271,6 +271,10 @@ class PromoGroup extends StatelessWidget {
   const PromoGroup(this.items, {super.key});
   @override
   Widget build(BuildContext context) {
+    // App Studio «عرض بانرات المجموعة الواحدة: سلايدر»: two or more banners turn side to side
+    if (items.length >= 2 && BzApp.instance.opt('promo_look', 'layout', 'stack') == 'slider') {
+      return PromoSlider(items, seconds: int.tryParse(BzApp.instance.opt('promo_look', 'auto', '4')) ?? 4);
+    }
     final rows = <Widget>[];
     for (int i = 0; i < items.length; i++) {
       if (rows.isNotEmpty) rows.add(const SizedBox(height: 12));
@@ -290,6 +294,70 @@ class PromoGroup extends StatelessWidget {
       }
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows);
+  }
+}
+
+/// The banners of one home group as a slider: swiped by hand, turning by itself every [seconds] (0 = never).
+class PromoSlider extends StatefulWidget {
+  final List<Promo> items;
+  final int seconds;
+  const PromoSlider(this.items, {super.key, this.seconds = 4});
+  @override
+  State<PromoSlider> createState() => _PromoSliderState();
+}
+
+class _PromoSliderState extends State<PromoSlider> {
+  final ctrl = PageController();
+  Timer? timer;
+  int page = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.seconds > 0) {
+      timer = Timer.periodic(Duration(seconds: widget.seconds), (_) {
+        if (!mounted || !ctrl.hasClients) return;
+        final next = (page + 1) % widget.items.length;
+        ctrl.animateToPage(next, duration: const Duration(milliseconds: 450), curve: Curves.easeOutCubic);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final h = (MediaQuery.of(context).size.width - 40) / 1.6;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SizedBox(
+        height: h.clamp(150.0, 260.0).toDouble(),
+        child: PageView.builder(
+          controller: ctrl,
+          itemCount: widget.items.length,
+          onPageChanged: (i) => setState(() => page = i),
+          itemBuilder: (_, i) => Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            child: PromoBanner(widget.items[i], height: h.clamp(150.0, 260.0).toDouble()),
+          ),
+        ),
+      ),
+      const SizedBox(height: 10),
+      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        for (int i = 0; i < widget.items.length; i++)
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 220),
+            margin: const EdgeInsets.symmetric(horizontal: 3),
+            width: i == page ? 18 : 6,
+            height: 6,
+            decoration: BoxDecoration(color: i == page ? TokColor('text', 0xFF1F1F1F) : const Color(0xFFD9D9D9), borderRadius: BorderRadius.circular(3)),
+          ),
+      ]),
+    ]);
   }
 }
 
