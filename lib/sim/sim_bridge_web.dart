@@ -22,7 +22,7 @@ void startSimulatorBridge() {
       }
       if (data is Map && data['type'] == 'bz-sim-splash') {
         BzApp.instance.open('home');
-        BzApp.instance.showSplash(const Duration(milliseconds: 2600));
+        BzApp.instance.showSplash(Duration(milliseconds: (((double.tryParse(BzApp.instance.opt('splash', 'seconds', '1.5')) ?? 1.5).clamp(1.0, 8.0)) * 1000).round() + 1100));
         return;
       }
       if (data is Map && data['type'] == 'bz-app-config' && data['config'] is Map) {
