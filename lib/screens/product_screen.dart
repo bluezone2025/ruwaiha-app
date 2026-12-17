@@ -496,7 +496,7 @@ class _ProductScreenState extends State<ProductScreen> {
             child: Opacity(
               opacity: out ? .55 : 1,
               child: Material(
-                color: BK.ink,
+                color: BK.main,
                 borderRadius: BorderRadius.circular(BK.r(16)),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(BK.r(16)),
@@ -505,21 +505,21 @@ class _ProductScreenState extends State<ProductScreen> {
                     height: 52,
                     child: Center(
                       child: adding
-                          ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                          ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: BK.ink))
                           : FittedBox(
                               fit: BoxFit.scaleDown,
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(horizontal: 14),
                                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                  if (!out) const Icon(Icons.shopping_bag_outlined, size: 20, color: Colors.white),
+                                  if (!out) const Icon(Icons.shopping_bag_outlined, size: 20, color: BK.ink),
                                   if (!out) const SizedBox(width: 8),
                                   Text(
                                     out ? (prod.comingSoon ? s.t('قريباً', 'Soon') : s.t('نفدت الكمية', 'Sold out')) : s.t('أضف للسلة', 'Add to cart'),
-                                    style: BK.t(BK.base, w: FontWeight.w900, color: Colors.white),
+                                    style: BK.t(BK.base, w: FontWeight.w900, color: BK.ink),
                                   ),
                                   if (!out) ...[
-                                    Container(width: 1, height: 18, margin: const EdgeInsets.symmetric(horizontal: 10), color: const Color(0x55FFFFFF)),
-                                    Text(BK.kwd(price * qty + wrapsTotal, s.ar), style: BK.t(BK.base, w: FontWeight.w800, color: BK.main)),
+                                    Container(width: 1, height: 18, margin: const EdgeInsets.symmetric(horizontal: 10), color: const Color(0x331F1F1F)),
+                                    Text(BK.kwd(price * qty + wrapsTotal, s.ar), style: BK.t(BK.base, w: FontWeight.w800, color: BK.ink)),
                                   ],
                                 ]),
                               ),
