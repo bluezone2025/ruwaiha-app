@@ -31,7 +31,9 @@ Future<void> main() async {
   if (kIsWeb && q['preview'] == '1') {
     startSimulatorBridge();
   } else if (BzApp.instance.active && BzApp.instance.opt('splash', 'style', 'fade') != 'none') {
-    BzApp.instance.showSplash(const Duration(milliseconds: 1500));
+    // App Studio sets how long the start screen stays (a moving GIF needs time to play), 1 to 8 seconds
+    final sec = (double.tryParse(BzApp.instance.opt('splash', 'seconds', '1.5')) ?? 1.5).clamp(1.0, 8.0);
+    BzApp.instance.showSplash(Duration(milliseconds: (sec * 1000).round()));
   }
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(statusBarColor: Colors.transparent, statusBarIconBrightness: Brightness.light));
   runApp(MultiProvider(
