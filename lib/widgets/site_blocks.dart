@@ -159,6 +159,22 @@ class PromoBanner extends StatelessWidget {
     final s = context.watch<AppState>();
     final tag = p.text('tag', s.ar), title = p.text('title', s.ar), sub = p.text('sub', s.ar), btn = p.text('btn', s.ar), big = p.text('big', s.ar);
     final fixed = height != null;
+    // a picture banner (only a picture, e.g. from the website's picture banners): the whole picture, rounded
+    if (p.image.isNotEmpty && tag.isEmpty && title.isEmpty && sub.isEmpty && btn.isEmpty && big.isEmpty) {
+      return Pressable(
+        onTap: () => openSiteLink(context, p.linkType, p.linkValue),
+        child: Container(
+          height: height,
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(Tokens.r(22)),
+            boxShadow: const [BoxShadow(color: Color(0x0F000000), blurRadius: 18, offset: Offset(0, 6))],
+          ),
+          child: fixed ? NetImage(p.image) : AspectRatio(aspectRatio: compact ? 1 : 1.6, child: NetImage(p.image)),
+        ),
+      );
+    }
     final picSide = compact ? 0.0 : (fixed ? (height! - 40).clamp(70.0, 120.0).toDouble() : 112.0);
     Widget? pic;
     if (p.image.isNotEmpty) {
