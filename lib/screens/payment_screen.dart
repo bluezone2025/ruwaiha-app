@@ -29,6 +29,20 @@ class PaymentFlow {
     return null;
   }
 
+  /// Asks the store whether the order is paid (it may take a moment after the gateway's page).
+  static Future<bool> isPaid(int id) async {
+    if (id <= 0) return false;
+    for (var i = 0; i < 3; i++) {
+      try {
+        final r = await ApiClient.instance.get('/order/$id');
+        final st = '${dig(r, ['data', 'payment_status']) ?? dig(r, ['data', 'order', 'payment_status']) ?? ''}'.toLowerCase();
+        if (st == 'paid') return true;
+      } catch (_) {}
+      await Future.delayed(const Duration(milliseconds: 1200));
+    }
+    return false;
+  }
+
   static int orderId(dynamic r) {
     for (final path in const [
       ['data', 'order', 'id'],
@@ -48,10 +62,17 @@ class PaymentFlow {
     final nav = Navigator.of(context);
     final cart = context.read<CartState>();
     if (url != null) {
-      final paid = await nav.push<bool>(MaterialPageRoute(builder: (_) => PaymentWebView(url: url)));
-      await cart.refresh();
+      final back = await nav.push<bool>(MaterialPageRoute(builder: (_) => PaymentWebView(url: url)));
+      // The store checks the payment with the gateway when the customer comes back (its callback page);
+      // the order's own status says whether it was paid, never the address the gateway sent back to.
+      final paid = back == true && await isPaid(id);
+      if (paid) {
+        await cart.clearAll();
+      } else {
+        await cart.refresh();
+      }
       nav.pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => OrderDoneScreen(orderId: id, paid: paid == true, failed: paid == false)),
+        MaterialPageRoute(builder: (_) => OrderDoneScreen(orderId: id, paid: paid, failed: !paid)),
         (route) => route.isFirst,
       );
       return;
@@ -81,30 +102,20 @@ class _PaymentWebViewState extends State<PaymentWebView> {
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setNavigationDelegate(NavigationDelegate(
         onProgress: (p) => setState(() => progress = p),
-        onNavigationRequest: (req) {
-          final r = verdict(req.url);
-          if (r != null) {
-            finish(r);
-            return NavigationDecision.prevent;
-          }
-          return NavigationDecision.navigate;
-        },
-        onPageStarted: (u) {
-          final r = verdict(u);
-          if (r != null) finish(r);
+        // The gateway's return address is opened (not stopped): the store's callback page checks the
+        // payment and marks the order paid. Once it has loaded, the customer is back.
+        onPageFinished: (u) {
+          if (backToStore(u)) finish(true);
         },
       ))
       ..loadRequest(Uri.parse(widget.url));
   }
 
-  /// true = paid, false = failed / cancelled, null = keep browsing.
-  bool? verdict(String url) {
+  /// True once the gateway has sent the customer back to the store.
+  bool backToStore(String url) {
     final u = url.toLowerCase();
-    final back = u.startsWith(AppConfig.siteUrl) || u.contains('ruwaihakw.com');
-    if (!back) return null;
-    if (u.contains('fail') || u.contains('error') || u.contains('cancel')) return false;
-    if (u.contains('success') || u.contains('paymentid=') || u.contains('callback') || u.contains('thank')) return true;
-    return null;
+    final site = AppConfig.siteUrl.toLowerCase();
+    return (site.isNotEmpty && u.startsWith(site)) || u.contains('ruwaihakw.com');
   }
 
   void finish(bool paid) {
