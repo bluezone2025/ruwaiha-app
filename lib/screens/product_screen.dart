@@ -472,55 +472,75 @@ class _ProductScreenState extends State<ProductScreen> {
           ),
         ),
       ]),
-      // the bar fixed at the bottom on phones: quantity · add • price · share · WhatsApp
+      // the bar fixed at the bottom: quantity, then the add button with the price; WhatsApp only when
+      // App Studio's «زر واتساب في صفحة المنتج» is on and the store has a number
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(
           color: Colors.white,
-          border: Border(top: BorderSide(color: BK.line)),
-          boxShadow: [BoxShadow(color: Color(0x14000000), blurRadius: 24, offset: Offset(0, -8), spreadRadius: -12)],
+          boxShadow: [BoxShadow(color: Color(0x1A000000), blurRadius: 24, offset: Offset(0, -6), spreadRadius: -10)],
         ),
         padding: EdgeInsets.fromLTRB(16, 12, 16, MediaQuery.of(context).padding.bottom > 12 ? MediaQuery.of(context).padding.bottom : 12),
         child: Row(children: [
           Container(
-            padding: const EdgeInsets.all(6),
-            decoration: BoxDecoration(color: BK.main, borderRadius: BorderRadius.circular(BK.r(16))),
+            height: 52,
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            decoration: BoxDecoration(color: const Color(0xFFF4F4F4), borderRadius: BorderRadius.circular(BK.r(16))),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               _qtyBtn('+', out ? null : (qty >= stockOf(prod) || (_maxPer(prod) > 0 && qty >= _maxPer(prod)) ? () => _qtyLimit(s, prod) : () => setState(() => qty++)), dim: out || qty >= stockOf(prod) || (_maxPer(prod) > 0 && qty >= _maxPer(prod))),
-              SizedBox(width: 40, child: Text('$qty', textAlign: TextAlign.center, style: BK.t(BK.md, w: FontWeight.w900))),
+              SizedBox(width: 34, child: Text('$qty', textAlign: TextAlign.center, style: BK.t(BK.md, w: FontWeight.w900))),
               _qtyBtn('−', qty > 1 ? () => setState(() => qty--) : null),
             ]),
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: BoooButton(
-              onTap: out || adding ? null : () => add(),
-              child: adding
-                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: BK.ink))
-                  : FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        if (!out) const Icon(Icons.shopping_cart_outlined, size: 20, color: BK.ink),
-                        if (!out) const SizedBox(width: 6),
-                        Text(
-                          out ? (prod.comingSoon ? s.t('قريباً', 'Soon') : s.t('نفدت الكمية', 'Sold out')) : '${s.t('أضف', 'Add')}  •  ${BK.kwd(price * qty + wrapsTotal, s.ar)}',
-                          style: BK.t(BK.base, w: FontWeight.w900, color: BK.ink),
-                        ),
-                      ]),
+            child: Opacity(
+              opacity: out ? .55 : 1,
+              child: Material(
+                color: BK.ink,
+                borderRadius: BorderRadius.circular(BK.r(16)),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(BK.r(16)),
+                  onTap: out || adding ? null : () => add(),
+                  child: SizedBox(
+                    height: 52,
+                    child: Center(
+                      child: adding
+                          ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                          : FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 14),
+                                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                  if (!out) const Icon(Icons.shopping_bag_outlined, size: 20, color: Colors.white),
+                                  if (!out) const SizedBox(width: 8),
+                                  Text(
+                                    out ? (prod.comingSoon ? s.t('قريباً', 'Soon') : s.t('نفدت الكمية', 'Sold out')) : s.t('أضف للسلة', 'Add to cart'),
+                                    style: BK.t(BK.base, w: FontWeight.w900, color: Colors.white),
+                                  ),
+                                  if (!out) ...[
+                                    Container(width: 1, height: 18, margin: const EdgeInsets.symmetric(horizontal: 10), color: const Color(0x55FFFFFF)),
+                                    Text(BK.kwd(price * qty + wrapsTotal, s.ar), style: BK.t(BK.base, w: FontWeight.w800, color: BK.main)),
+                                  ],
+                                ]),
+                              ),
+                            ),
                     ),
+                  ),
+                ),
+              ),
             ),
           ),
-          const SizedBox(width: 10),
-          BoooCircle(
-            size: 48,
-            radius: 16,
-            color: BK.main,
-            border: BK.main,
-            onTap: () => launchUrl(Uri.parse(_whatsapp().isNotEmpty
-                    ? 'https://wa.me/${_whatsapp()}?text=${Uri.encodeComponent('${prod.title(s.ar)}\n$site')}'
-                    : 'https://wa.me/?text=${Uri.encodeComponent('${prod.title(s.ar)}\n$site')}'),
-                mode: LaunchMode.externalApplication),
-            child: const Icon(Icons.chat_rounded, size: 22, color: BK.ink),
-          ),
+          if (_whatsapp().isNotEmpty) ...[
+            const SizedBox(width: 10),
+            BoooCircle(
+              size: 52,
+              radius: 16,
+              color: const Color(0xFFE9F7EE),
+              border: const Color(0xFFE9F7EE),
+              onTap: () => launchUrl(Uri.parse('https://wa.me/${_whatsapp()}?text=${Uri.encodeComponent('${prod.title(s.ar)}\n$site')}'), mode: LaunchMode.externalApplication),
+              child: const Icon(Icons.chat_rounded, size: 22, color: Color(0xFF25A244)),
+            ),
+          ],
         ]),
       ),
     );
