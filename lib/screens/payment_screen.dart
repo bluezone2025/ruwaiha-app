@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../booo/invoice.dart';
@@ -61,6 +63,14 @@ class PaymentFlow {
     final url = online ? paymentUrl(r) : null;
     final nav = Navigator.of(context);
     final cart = context.read<CartState>();
+    if (url != null && kIsWeb) {
+      // App Studio's simulator (web build): no in-app browser there, so the gateway opens in a new tab;
+      // the order stays waiting for its payment, as on the website
+      await launchUrl(Uri.parse(url), webOnlyWindowName: '_blank');
+      await cart.refresh();
+      nav.pushAndRemoveUntil(MaterialPageRoute(builder: (_) => OrderDoneScreen(orderId: id, paid: false)), (route) => route.isFirst);
+      return;
+    }
     if (url != null) {
       final back = await nav.push<bool>(MaterialPageRoute(builder: (_) => PaymentWebView(url: url)));
       // The store checks the payment with the gateway when the customer comes back (its callback page);
