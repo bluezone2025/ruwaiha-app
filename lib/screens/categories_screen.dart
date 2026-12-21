@@ -62,15 +62,49 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
 
   /// The sections in the shape chosen in App Studio (two or three in a row, rows, or large banners).
   Widget _body() {
+    final Widget list;
     switch (CategoryLook.page) {
       case 'grid3':
-        return CategoryCards(cats, cols: 3, ratio: .78);
+        list = CategoryCards(cats, cols: 3, ratio: .78);
       case 'list':
-        return CategoryList(cats);
+        list = CategoryList(cats);
       case 'large':
-        return CategoryCards(cats, cols: 1, ratio: 2.3);
+        list = CategoryCards(cats, cols: 1, ratio: 2.3);
+      default:
+        list = CategoryCards(cats, cols: 2, ratio: .8);
     }
-    return CategoryCards(cats, cols: 2, ratio: .8);
+    // BOOO «بطاقات الهدايا»: after the sections, as the website's categories page (every App Studio shape)
+    if (!BK.on(context) || !context.read<CartState>().giftCards) return list;
+    final s = context.read<AppState>();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      list,
+      const SizedBox(height: 14),
+      Pressable(
+        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BoooGiftCardsScreen())),
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BK.box(),
+          child: Row(children: [
+            Container(
+              width: 96,
+              height: 72,
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(color: const Color(0xFFF3FAEA), borderRadius: BorderRadius.circular(BK.r(16))),
+              child: NetImage('${AppConfig.siteUrl}/templates/booo/img/booo-gift-card.png', fit: BoxFit.contain),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('🎁 ${s.t('بطاقات الهدايا', 'Gift cards')}', style: BK.t(BK.base, w: FontWeight.w900)),
+                const SizedBox(height: 2),
+                Text(s.t('خلّهم يختارون اللعبة اللي يحبونها', 'Let them pick the toy they love'), style: BK.t(BK.xs, color: BK.mute)),
+              ]),
+            ),
+            Icon(s.ar ? Icons.chevron_left_rounded : Icons.chevron_right_rounded, color: BK.ink),
+          ]),
+        ),
+      ),
+    ]);
   }
 
   /// The website's «الفئات» page: title, a line under it and white cards with a 4:3 picture and the name.
@@ -261,6 +295,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     context.watch<BzApp>();
+    context.select<CartState, bool>((c) => c.giftCards);
     // Booo: App Studio's «قائمة» is the app's side rail of sections; the other shapes as App Studio shows them
     if (BK.live(context) && (!BzApp.instance.active || BzApp.instance.opt('categories', 'page', 'grid2') == 'list')) return _booo(context, s);
     return Scaffold(
