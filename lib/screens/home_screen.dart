@@ -62,8 +62,8 @@ void _openCategory(BuildContext context, Category c) {
 
 /// "View all" of a home row: its own website list when App Studio set one, else all products.
 void _openList(BuildContext context, String key, String? title) {
-  final q = '${BzApp.instance.group('sections')['${key}_query'] ?? ''}'.trim();
-  if (q.isEmpty || q == 'null') return _openAll(context);
+  final q = LiveBanners.query(key);
+  if (q.isEmpty) return _openAll(context);
   openSiteLink(context, 'query', q, title: title ?? '');
 }
 
@@ -179,9 +179,10 @@ class _HomeScreenState extends State<HomeScreen> {
       }
       // the rows that follow the website's lists (e.g. «الأكثر مبيعاً» = tag=best)
       final got = <String, List<Product>>{};
-      for (final k in const ['new', 'best', 'more', 'row1', 'row2', 'row3']) {
-        final q = '${BzApp.instance.group('sections')['${k}_query'] ?? ''}'.trim();
-        if (q.isEmpty || q == 'null') continue;
+      final rowsN = LiveBanners.sections != null ? LiveBanners.sections!.length : 3;
+      for (final k in ['new', 'best', 'more', for (var i = 1; i <= rowsN; i++) 'row$i']) {
+        final q = LiveBanners.query(k);
+        if (q.isEmpty) continue;
         try {
           final m = await ApiClient.instance.get('/products', query: {'page': 1, 'per_page': 12, ...ProductFilter.parse(q)});
           SiteLists.seen(m);
@@ -251,6 +252,11 @@ class _HomeScreenState extends State<HomeScreen> {
     final extra = lists['more'] ?? (rows.length > 8 ? rows.skip(8).take(6).toList() : back.take(6).toList());
     final slider = bz0.opt('sections', 'rows', 'grid') == 'slider';
     String? sec(String k) {
+      // BOOO: the titles of the store's own home rows, live
+      if (k.endsWith('_title')) {
+        final live = LiveBanners.title(k.substring(0, k.length - 6), s.ar);
+        if (live != null) return live;
+      }
       final g = bz0.group('sections');
       final a = '${g['${k}_ar'] ?? ''}'.trim(), e = '${g['${k}_en'] ?? ''}'.trim();
       final t = s.ar ? (a.isNotEmpty ? a : e) : (e.isNotEmpty ? e : a);
@@ -490,9 +496,13 @@ class _HomeScreenState extends State<HomeScreen> {
         case 'row_2':
         case 'row_3': {
           // more rows of the website's own lists (e.g. «هدايا هلا فبراير» = section=2)
-          final k = 'row${'${b['type']}'.substring(4)}';
-          final items = lists[k] ?? const <Product>[];
-          if (items.isNotEmpty) {
+          final n = int.parse('${b['type']}'.substring(4));
+          // after App Studio's last row, the store's other «أقسام الرئيسية» rows (4, 5 …)
+          final last = on.lastIndexWhere((x) => '${x['type']}'.startsWith('row_')) == bi;
+          for (var r = n; r == n || (last && lists.containsKey('row$r')); r++) {
+            final k = 'row$r';
+            final items = lists[k] ?? const <Product>[];
+            if (items.isEmpty) continue;
             blocks.add(pad([
               _Head(sec('${k}_title') ?? s.t('منتجات مختارة', 'Picked for you'), tag: sec('${k}_tag'), link: s.t('عرض الكل', 'View all'), onLink: () => _openList(context, k, sec('${k}_title')), strongLink: true),
               const SizedBox(height: 12),
