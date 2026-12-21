@@ -174,6 +174,13 @@ class CartState extends ChangeNotifier {
   List<Map<String, dynamic>> wraps = [];
   bool gifting = false;
 
+  /// The store sells gift cards (the website's «بطاقات الهدايا»).
+  bool giftCards = false;
+
+  /// The cart has a gift card / has only gift cards (then online payment only / no delivery).
+  bool get hasCards => items.any((i) => i['card'] is Map);
+  bool get onlyCards => items.isNotEmpty && items.every((i) => i['card'] is Map);
+
   /// Delivery is free over this (site carts; 0 = no limit), and the discount code typed in the cart,
   /// handed on to checkout as the website does.
   double freeOver = 0;
@@ -201,6 +208,7 @@ class CartState extends ChangeNotifier {
       wraps = asList(dig(r, ['data', 'wraps']));
       gifting = dig(r, ['data', 'gifting']) == true;
       freeOver = asDouble(dig(r, ['data', 'free_over']));
+      giftCards = dig(r, ['data', 'gift_cards']) == true;
       return true;
     } on ApiException catch (e) {
       if (e.status == 404) site = false;

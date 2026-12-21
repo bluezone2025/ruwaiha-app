@@ -2,12 +2,14 @@
 // status and payment, the customer, delivery and gift recipient, the toys and the totals.
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../api/api_client.dart';
 import '../api/models.dart';
 import '../main.dart';
 import '../state/app_state.dart';
 import '../widgets/common.dart';
+import 'gift_cards.dart';
 import 'kit.dart';
 
 /// Loads an order and shows it as the website's invoice.
@@ -24,6 +26,7 @@ class BoooInvoiceScreen extends StatefulWidget {
 
 class _BoooInvoiceScreenState extends State<BoooInvoiceScreen> {
   Map<String, dynamic>? order;
+  List<Map<String, dynamic>> cards = [];
   bool loading = true;
 
   @override
@@ -37,6 +40,7 @@ class _BoooInvoiceScreenState extends State<BoooInvoiceScreen> {
       final r = await ApiClient.instance.get('/order/${widget.orderId}');
       final o = dig(r, ['data', 'order']);
       if (o is Map) order = Map<String, dynamic>.from(o);
+      cards = asList(dig(r, ['data', 'gift_cards']));
     } catch (_) {}
     if (mounted) setState(() => loading = false);
   }
@@ -111,6 +115,7 @@ class _BoooInvoiceScreenState extends State<BoooInvoiceScreen> {
     final wrap = asDouble(o['gift_wrap_price']);
     final disc = asDouble(o['discount']);
     final loyalty = asDouble(o['loyalty_discount']);
+    final gcPaid = asDouble(o['gift_card_amount']);
     final sub = asDouble(o['subtotal']) > 0 ? asDouble(o['subtotal']) : items.fold<double>(0, (a, it) => a + asDouble(it['price']) * asInt(it['quantity']));
 
     Widget pill(String t, Color bg) => Container(
@@ -159,6 +164,9 @@ class _BoooInvoiceScreenState extends State<BoooInvoiceScreen> {
           ]),
         ]),
       ),
+      if (cards.isNotEmpty) BoooOrderGiftCards(cards: cards, open: (u) async {
+        if (u.startsWith('http')) await launchUrl(Uri.parse(u), mode: LaunchMode.externalApplication);
+      }),
       card(s.t('العميل', 'Customer'), [
         if ('${o['name'] ?? ''}'.isNotEmpty) row(s.t('الاسم', 'Name'), '${o['name']}'),
         if ('${o['phone'] ?? ''}'.isNotEmpty) row(s.t('الهاتف', 'Phone'), '${o['phone']}'),
@@ -205,6 +213,7 @@ class _BoooInvoiceScreenState extends State<BoooInvoiceScreen> {
             if (wrap > 0) row(s.t('التغليف', 'Wrapping'), BK.kwd(wrap, s.ar)),
             if (disc > 0) row('${s.t('الخصم', 'Discount')}${'${o['coupon_code'] ?? ''}'.isNotEmpty && '${o['coupon_code']}' != 'null' ? ' (${o['coupon_code']})' : ''}', '-${BK.kwd(disc, s.ar)}'),
             if (loyalty > 0) row(s.t('خصم النقاط', 'Points discount'), '-${BK.kwd(loyalty, s.ar)}'),
+            if (gcPaid > 0) row('${s.t('بطاقة الهدية', 'Gift card')} (${o['gift_card_code'] ?? ''})', '-${BK.kwd(gcPaid, s.ar)}'),
             Container(
               padding: const EdgeInsets.only(top: 10),
               decoration: const BoxDecoration(border: Border(top: BorderSide(color: BK.line))),

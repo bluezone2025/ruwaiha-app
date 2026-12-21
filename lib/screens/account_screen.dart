@@ -8,6 +8,7 @@ import '../api/api_client.dart';
 import '../api/models.dart';
 import '../app_config.dart';
 import '../booo/addresses.dart';
+import '../booo/gift_cards.dart';
 import '../booo/header.dart';
 import '../booo/invoice.dart';
 import '../booo/kit.dart';
@@ -196,6 +197,8 @@ class AccountScreen extends StatelessWidget {
             if (s.signedIn) row(iconBox(const Icon(Icons.person_outline_rounded, size: 18, color: BK.ink)), s.t('بياناتي', 'My details'), () => go(const BoooProfileScreen()), last: true),
           ]),
           group(s.t('المساعدة والمعلومات', 'Help & info'), [
+            if (context.select<CartState, bool>((c) => c.giftCards))
+              row(iconBox(const Icon(Icons.card_giftcard_rounded, size: 18, color: BK.ink)), s.t('بطاقات الهدايا', 'Gift cards'), () => go(const BoooGiftCardsScreen())),
             row(iconBox(const Icon(Icons.support_agent_rounded, size: 18, color: BK.ink)), s.t('تواصل معنا', 'Contact us'), () => go(const ContactScreen())),
             if (wa.isNotEmpty)
               row(iconBox(const Icon(Icons.chat_rounded, size: 18, color: Color(0xFF25A244)), color: const Color(0xFFE9F7EE)), s.t('راسلنا على واتساب', 'Chat on WhatsApp'),
