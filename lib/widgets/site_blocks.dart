@@ -148,6 +148,32 @@ class LiveBanners {
   /// The banner rows, in the website's page order: row 1 is App Studio's group '1', and so on.
   static List<List<Map<String, dynamic>>> rows = [];
 
+  /// The store's own home rows (dashboard «أقسام الرئيسية»), in order: they are the home's rows 1, 2, 3 …
+  static List<Map<String, dynamic>>? sections;
+
+  /// The list of a home row: a live «أقسام الرئيسية» row, else App Studio's ('new', 'best', 'more', 'row1' …).
+  static String query(String key) {
+    final m = RegExp(r'^row(\d+)$').firstMatch(key);
+    final l = sections;
+    if (m != null && l != null) {
+      final i = int.parse(m.group(1)!) - 1;
+      return i < l.length ? 'section=${l[i]['id']}' : '';
+    }
+    final q = '${BzApp.instance.group('sections')['${key}_query'] ?? ''}'.trim();
+    return q == 'null' ? '' : q;
+  }
+
+  /// The title of a live home row (null = App Studio's).
+  static String? title(String key, bool ar) {
+    final m = RegExp(r'^row(\d+)$').firstMatch(key);
+    final l = sections;
+    if (m == null || l == null) return null;
+    final i = int.parse(m.group(1)!) - 1;
+    if (i >= l.length) return null;
+    final t = '${l[i][ar ? 'title_ar' : 'title_en'] ?? ''}'.trim();
+    return t.isEmpty ? '${l[i]['title_ar'] ?? ''}' : t;
+  }
+
   static Future<void> load() async {
     if (_none) return;
     try {
@@ -155,6 +181,7 @@ class LiveBanners {
       final d = dig(r, ['data']);
       if (d is! Map) return;
       rows = [for (final p in asList(d['banners'])) asList(p['items'])];
+      if (d['sections'] is List) sections = asList(d['sections']);
       hero = asList(d['hero']);
     } on ApiException catch (e) {
       if (e.status == 404) _none = true; // not a booo store: do not ask again
