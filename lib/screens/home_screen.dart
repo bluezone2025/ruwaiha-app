@@ -136,7 +136,8 @@ class _HomeScreenState extends State<HomeScreen> {
       error = null;
     });
     try {
-      if (BK.live(context)) await LiveBanners.load(); // BOOO: the website's slides and banners, live
+      // BOOO: the website's slides and banners, live (other stores have no /booo/home: App Studio's banners stay)
+      await LiveBanners.load();
       final r = await ApiClient.instance.get('/home');
       final d = r['data'] ?? {};
       cats = Category.shown(asList(d['categories']));
@@ -149,6 +150,21 @@ class _HomeScreenState extends State<HomeScreen> {
       final all = asList(d['sliders']).map(Slide.new).where((x) => x.image.isNotEmpty || x.poster.isNotEmpty).toList();
       final top = all.where((x) => '${x.raw['placement'] ?? ''}' == 'hero').toList();
       heroSlides = top.isNotEmpty ? top : all;
+      // BOOO: every hero shape shows the website's own slides
+      final lh = LiveBanners.hero;
+      if (lh != null) {
+        heroSlides = [
+          for (final m in lh)
+            if ('${m['image'] ?? ''}'.startsWith('http'))
+              Slide({
+                'image_url': m['image'],
+                'title_ar': m['title_ar'],
+                'title_en': m['title_en'],
+                if ('${m['link_type']}' == 'product') 'product_id': m['link_value'],
+                if ('${m['link_type']}' == 'category') 'main_category_id': m['link_value'],
+              }),
+        ];
+      }
       more = [];
       if (fresh.length < 16 && BzApp.instance.heroStyle != 'products') {
         try {

@@ -149,14 +149,19 @@ class LiveBanners {
   static List<List<Map<String, dynamic>>> rows = [];
 
   static Future<void> load() async {
+    if (_none) return;
     try {
       final r = await ApiClient.instance.get('/booo/home');
       final d = dig(r, ['data']);
       if (d is! Map) return;
       rows = [for (final p in asList(d['banners'])) asList(p['items'])];
       hero = asList(d['hero']);
+    } on ApiException catch (e) {
+      if (e.status == 404) _none = true; // not a booo store: do not ask again
     } catch (_) {}
   }
+
+  static bool _none = false;
 }
 
 /// The banners of one group ('hero', '1' .. '4'), in their order.
