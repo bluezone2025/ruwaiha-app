@@ -7,6 +7,7 @@ import '../config.dart';
 import '../main.dart';
 import '../state/app_state.dart';
 import '../app_config.dart';
+import '../booo/gift_cards.dart';
 import '../booo/kit.dart';
 import 'category_products_screen.dart';
 import 'search_screen.dart';
@@ -107,12 +108,31 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
       );
     }
 
+    final giftCards = context.select<CartState, bool>((c) => c.giftCards);
     Widget allSections() => GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          itemCount: cats.length,
+          itemCount: cats.length + (giftCards ? 1 : 0),
           gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, crossAxisSpacing: 10, mainAxisSpacing: 12, childAspectRatio: .78),
           itemBuilder: (_, i) {
+            if (i == cats.length) {
+              // «بطاقات الهدايا», last among the categories (the website's categories page)
+              return Pressable(
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BoooGiftCardsScreen())),
+                child: Column(children: [
+                  AspectRatio(
+                    aspectRatio: 1,
+                    child: Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(color: const Color(0xFFF3FAEA), borderRadius: BorderRadius.circular(BK.r(18))),
+                      child: NetImage('${AppConfig.siteUrl}/templates/booo/img/booo-gift-card.png', fit: BoxFit.contain),
+                    ),
+                  ),
+                  const SizedBox(height: 7),
+                  Text('🎁 ${s.t('بطاقات الهدايا', 'Gift cards')}', maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: BK.t(12.5, w: FontWeight.w700, height: 1.3)),
+                ]),
+              );
+            }
             final c = cats[i];
             return Pressable(
               onTap: () => open(c),

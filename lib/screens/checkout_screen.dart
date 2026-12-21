@@ -24,6 +24,31 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   final block = TextEditingController(), street = TextEditingController(), avenue = TextEditingController(), house = TextEditingController(), notes = TextEditingController();
   final coupon = TextEditingController();
 
+  /// BOOO «بطاقات الهدايا»: the gift card code that pays part or all of the order (the store takes it again on the order)
+  final gcCtl = TextEditingController();
+  String gcCode = '';
+  double gcBalance = 0;
+  bool gcBusy = false;
+
+  Future<void> applyGiftCard() async {
+    final s = context.read<AppState>();
+    final code = gcCtl.text.trim();
+    if (code.isEmpty) return;
+    setState(() => gcBusy = true);
+    try {
+      final r = await ApiClient.instance.post('/booo/gift-card/check', body: {'code': code});
+      gcCode = '${dig(r, ['data', 'code']) ?? code}';
+      gcBalance = asDouble(dig(r, ['data', 'balance']));
+    } on ApiException catch (e) {
+      gcCode = '';
+      gcBalance = 0;
+      if (mounted) toast(context, e.message, error: true);
+    } catch (_) {
+      if (mounted) toast(context, s.t('تعذّر التحقق من البطاقة', 'Could not check the card'), error: true);
+    }
+    if (mounted) setState(() => gcBusy = false);
+  }
+
   /// The website's own checkout (Booo): deliver to me / send as a gift, places with each area's
   /// delivery price, free delivery, the same-day line and the store's payment methods.
   bool site = false, giftMode = false, gifting = false;
@@ -87,7 +112,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   @override
   void dispose() {
-    for (final c in [name, phone, email, block, street, avenue, house, notes, coupon, floor, rName, rPhone, gBlock, gStreet, gBuilding]) {
+    for (final c in [name, phone, email, block, street, avenue, house, notes, coupon, floor, rName, rPhone, gBlock, gStreet, gBuilding, gcCtl]) {
       c.dispose();
     }
     super.dispose();
@@ -214,8 +239,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   Future<void> placeOrder() async {
     final s = context.read<AppState>();
+    final cartNow = context.read<CartState>();
+    final cardsOnly = site && cartNow.onlyCards, cardsIn = site && cartNow.hasCards;
+    if (cardsOnly) giftMode = false;
+    final before = (cartNow.subtotal - discount + shipping).clamp(0, double.infinity).toDouble() + (site ? cartNow.wrapFee : 0);
+    final gcFull = gcCode.isNotEmpty && gcBalance + .0005 >= before;
+    if (cardsIn && !gcFull) payment = 'online';
     if (!form.currentState!.validate()) return;
-    if (site && (cityId == null || regionId == null)) {
+    if (site && !cardsOnly && (cityId == null || regionId == null)) {
       toast(context, cityId == null ? s.t('اختر المحافظة', 'Choose the governorate') : s.t('اختر المنطقة', 'Choose the area'), error: true);
       return;
     }
@@ -283,10 +314,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         'notes': notes.text.trim(),
         if (deliveryType != null) 'delivery_type': deliveryType,
         if (appliedCoupon != null) 'coupon_code': appliedCoupon,
+        if (gcCode.isNotEmpty) 'gift_card_code': gcCode,
         'payment_method': payment,
       });
       if (!mounted) return;
-      await PaymentFlow.afterOrderCreated(context, r, online: payment != 'cash');
+      await PaymentFlow.afterOrderCreated(context, r, online: payment != 'cash' && !gcFull);
     } on ApiException catch (e) {
       if (mounted) toast(context, e.message, error: true);
     } catch (_) {
@@ -508,13 +540,28 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   // ------------------------------------------------------------------ Booo website checkout
 
   /// The Booo website's checkout (templates/booo/front/pages/checkout.blade.php).
-  Widget _booo(BuildContext context, AppState s, CartState cart, double total) {
+  Widget _booo(BuildContext context, AppState s, CartState cart, double before) {
     final c = places[country];
+    final cardsIn = cart.hasCards, cardsOnly = cart.onlyCards;
+    if (cardsOnly) giftMode = false;
+    if (cardsIn) payment = 'online';
+    final gcUse = gcCode.isEmpty ? 0.0 : (gcBalance < before ? gcBalance : before);
+    final gcFull = gcCode.isNotEmpty && gcBalance + .0005 >= before;
+    final total = (before - gcUse).clamp(0, double.infinity).toDouble();
     final area = siteAreas.firstWhere((x) => asInt(x['id']) == regionId, orElse: () => {});
     final base = asDouble(area['fee']);
     final save = discount + (regionId != null && base > 0 && shipping == 0 ? base : 0);
     final online = methods.isEmpty || methods.contains('myfatoorah');
-    final cash = methods.isEmpty || methods.contains('cash');
+    final cash = !cardsIn && (methods.isEmpty || methods.contains('cash'));
+    Widget note(String t, {double size = BK.sm}) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: BoxDecoration(color: const Color(0xFFF3FAEA), borderRadius: BorderRadius.circular(BK.r(16))),
+          child: Row(children: [
+            const Icon(Icons.card_giftcard_rounded, size: 18, color: BK.ink),
+            const SizedBox(width: 8),
+            Expanded(child: Text(t, style: BK.t(size, w: FontWeight.w800))),
+          ]),
+        );
 
     Widget label(String t, {bool req = false, bool opt = false, String extra = ''}) => Padding(
           padding: const EdgeInsets.only(bottom: 6),
@@ -601,6 +648,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         label(s.t('البريد الإلكتروني', 'Email'), opt: true),
         input(email, 'name@example.com', type: TextInputType.emailAddress, ltr: true),
         const SizedBox(height: 20),
+        if (cardsOnly)
+          note(s.t('طلبك بطاقات هدايا فقط: لا يحتاج عنوان توصيل، وترسلها على واتساب بعد الدفع.', 'Your order is gift cards only: no delivery address needed — you send them on WhatsApp after paying.'))
+        else
         Container(
           padding: const EdgeInsets.only(top: 20),
           decoration: const BoxDecoration(border: Border(top: BorderSide(color: BK.line))),
@@ -748,18 +798,82 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             ),
           ]),
         ),
+        if (cart.giftCards) ...[
+          const SizedBox(height: 10),
+          gcCode.isNotEmpty
+              ? Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(color: const Color(0xFFF3FAEA), borderRadius: BorderRadius.circular(BK.r(16)), border: Border.all(color: const Color(0xFF9CCB6B), width: 1.5)),
+                  child: Row(children: [
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Row(children: [
+                          const Icon(Icons.card_giftcard_rounded, size: 16, color: BK.ink),
+                          const SizedBox(width: 4),
+                          Text('${s.t('بطاقة هدية', 'Gift card')} ', style: BK.t(BK.xs, w: FontWeight.w800)),
+                          Text(gcCode, textDirection: TextDirection.ltr, style: BK.t(BK.xs, w: FontWeight.w900)),
+                        ]),
+                        Text('${s.t('الرصيد', 'Balance')} ${BK.kwd(gcBalance, s.ar)}', style: BK.t(BK.xs, color: BK.mute, w: FontWeight.w800)),
+                      ]),
+                    ),
+                    GestureDetector(
+                      onTap: () => setState(() {
+                        gcCode = '';
+                        gcBalance = 0;
+                        gcCtl.clear();
+                      }),
+                      child: Text(s.t('إزالة', 'Remove'), style: BK.t(BK.xs, w: FontWeight.w900, deco: TextDecoration.underline)),
+                    ),
+                  ]),
+                )
+              : Row(children: [
+                  Expanded(
+                    child: TextField(
+                      controller: gcCtl,
+                      textCapitalization: TextCapitalization.characters,
+                      textDirection: TextDirection.ltr,
+                      style: BK.t(BK.sm),
+                      decoration: boooInput(s.t('رمز بطاقة الهدية BOOO-XXXX-XXXX', 'Gift card code BOOO-XXXX-XXXX')),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  SizedBox(
+                    height: 44,
+                    child: Material(
+                      color: const Color(0xFF1F1F1F),
+                      borderRadius: BorderRadius.circular(BK.r(16)),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(BK.r(16)),
+                        onTap: gcBusy ? null : applyGiftCard,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            gcBusy
+                                ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                                : const Icon(Icons.card_giftcard_rounded, size: 16, color: Colors.white),
+                            const SizedBox(width: 6),
+                            Text(s.t('استخدم', 'Use'), style: BK.t(BK.xs, w: FontWeight.w800, color: Colors.white)),
+                          ]),
+                        ),
+                      ),
+                    ),
+                  ),
+                ]),
+        ],
         const SizedBox(height: 10),
         Container(
           padding: const EdgeInsets.only(top: 10),
           decoration: const BoxDecoration(border: Border(top: BorderSide(color: BK.line))),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             sumRow('${s.t('المجموع الفرعي', 'Subtotal')} (${cart.count} ${s.t('قطع', 'pieces')})', BK.kwd(cart.subtotal, s.ar)),
+            if (!cardsOnly)
             sumRow(
               '${s.t('التوصيل', 'Delivery')} (${area.isEmpty ? s.t('اختر المنطقة', 'choose the area') : '${area['name']}'})',
               area.isEmpty ? '—' : (shipping == 0 ? s.t('مجاناً', 'Free') : BK.kwd(shipping, s.ar)),
             ),
             if (cart.wrapFee > 0) sumRow(s.t('التغليف', 'Wrapping'), BK.kwd(cart.wrapFee, s.ar), color: BK.ink),
             if (discount > 0) sumRow('${s.t('خصم الرمز', 'Code discount')} (${appliedCoupon ?? ''})', '-${BK.kwd(discount, s.ar)}', color: BK.ink),
+            if (gcUse > 0) sumRow('🎁 ${s.t('بطاقة الهدية', 'Gift card')}', '-${BK.kwd(gcUse, s.ar)}', color: BK.ink),
             Container(
               padding: const EdgeInsets.only(top: 12),
               decoration: const BoxDecoration(border: Border(top: BorderSide(color: BK.line))),
@@ -794,6 +908,18 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           child: Text(s.t('طريقة الدفع', 'Payment'), style: BK.t(BK.lg, w: FontWeight.w900)),
         ),
         const SizedBox(height: 14),
+        if (cardsIn && !gcFull) ...[note(s.t('في سلتك بطاقة هدية، لذلك الدفع إلكتروني فقط.', 'Your cart has a gift card, so payment is online only.'), size: BK.xs), const SizedBox(height: 10)],
+        if (gcFull)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(color: const Color(0xFFF3FAEA), borderRadius: BorderRadius.circular(BK.r(16)), border: Border.all(color: const Color(0xFFCFE6B4))),
+            child: Row(children: [
+              const Icon(Icons.card_giftcard_rounded, size: 16, color: BK.ink),
+              const SizedBox(width: 8),
+              Expanded(child: Text(s.t('المبلغ مدفوع بالكامل من بطاقة الهدية — لا حاجة للدفع', 'Fully paid by the gift card — nothing to pay'), style: BK.t(BK.sm, w: FontWeight.w800))),
+            ]),
+          )
+        else
         Container(
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(borderRadius: BorderRadius.circular(BK.r(16)), border: Border.all(color: BK.line)),
@@ -835,7 +961,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     Text(s.t('دفع آمن ومشفّر', 'Secure payment'), style: BK.t(BK.xs, w: FontWeight.w800)),
                   ]),
                   const SizedBox(height: 20),
-                  if (gifting) ...[
+                  if (gifting && !cardsOnly) ...[
                     Container(
                       padding: const EdgeInsets.all(6),
                       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(BK.r(16)), border: Border.all(color: BK.line)),
@@ -847,7 +973,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     ),
                     const SizedBox(height: 16),
                   ],
-                  if (saved.isNotEmpty && !(giftMode && gifting)) ...[
+                  if (saved.isNotEmpty && !cardsOnly && !(giftMode && gifting)) ...[
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(BK.r(16)), border: Border.all(color: BK.line)),
@@ -887,7 +1013,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     const SizedBox(height: 16),
                   ],
                   giftMode && gifting ? gift : self,
-                  if (cutoff.isNotEmpty) ...[
+                  if (cutoff.isNotEmpty && !cardsOnly) ...[
                     const SizedBox(height: 16),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),

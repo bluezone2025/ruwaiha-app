@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../api/api_client.dart';
 import '../api/models.dart';
 import '../app_config.dart';
+import '../booo/gift_cards.dart';
 import '../booo/kit.dart';
 import '../config.dart';
 import '../fonts.dart';
@@ -528,7 +529,13 @@ class _CartScreenState extends State<CartScreen> {
     final variant = '${it['variant'] ?? ''}';
     final ps = asList(it['pieces']);
     final off = busy.contains(id) || busy.contains(-1);
-    void open() => p.id > 0 ? Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProductScreen(productId: p.id, preview: p))) : null;
+    final gc = it['card'] is Map ? Map<String, dynamic>.from(it['card']) : null; // «بطاقات الهدايا»: a gift card line
+    Future<void> editCard() async {
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => BoooGiftCardsScreen(editId: id)));
+      await cart.refresh();
+    }
+
+    void open() => gc != null ? editCard() : (p.id > 0 ? Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProductScreen(productId: p.id, preview: p))) : null);
     Widget pill(String t, VoidCallback? f) => GestureDetector(
           onTap: f,
           child: Opacity(
@@ -552,7 +559,9 @@ class _CartScreenState extends State<CartScreen> {
           Row(children: [
             GestureDetector(
               onTap: open,
-              child: ClipRRect(borderRadius: BorderRadius.circular(BK.r(16)), child: SizedBox(width: 80, height: 80, child: NetImage(p.image))),
+              child: ClipRRect(
+                  borderRadius: BorderRadius.circular(BK.r(16)),
+                  child: SizedBox(width: 80, height: 80, child: gc != null ? Padding(padding: const EdgeInsets.all(4), child: NetImage(p.image, fit: BoxFit.contain)) : NetImage(p.image))),
             ),
             const SizedBox(width: 16),
             Expanded(
@@ -585,7 +594,8 @@ class _CartScreenState extends State<CartScreen> {
                   child: Text('✕', style: BK.t(BK.xs, w: FontWeight.w900)),
                 ),
               ),
-              const SizedBox(height: 8),
+              if (gc == null) const SizedBox(height: 8),
+              if (gc == null)
               Container(
                 padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(color: BK.main, borderRadius: BorderRadius.circular(99)),
@@ -597,7 +607,28 @@ class _CartScreenState extends State<CartScreen> {
               ),
             ]),
           ]),
-          if (ps.isNotEmpty && (cart.wraps.length > 1 || cart.gifting)) ...[
+          if (gc != null) ...[
+            // where the card goes, with «تعديل» back to the card page (the website's cart)
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(color: const Color(0xFFF3FAEA), borderRadius: BorderRadius.circular(BK.r(16))),
+              child: Row(children: [
+                Container(width: 36, height: 36, decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle), child: const Icon(Icons.card_giftcard_rounded, size: 18, color: BK.ink)),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('${'${gc['mode']}' == 'self' ? s.t('لك', 'For you') : '${s.t('إلى ', 'To ')}${gc['to'] ?? ''}'} · \u2066+965 ${giftPhone('${gc['phone'] ?? ''}')}\u2069',
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: BK.t(BK.sm, w: FontWeight.w900)),
+                    Text(s.t('ترسلها على واتساب بعد الدفع مباشرة', 'You send it on WhatsApp right after paying'), style: BK.t(BK.xs, color: BK.mute)),
+                  ]),
+                ),
+                const SizedBox(width: 8),
+                GestureDetector(onTap: off ? null : editCard, child: Text(s.t('تعديل', 'Edit'), style: BK.t(BK.sm, w: FontWeight.w900, deco: TextDecoration.underline))),
+              ]),
+            ),
+          ],
+          if (gc == null && ps.isNotEmpty && (cart.wraps.length > 1 || cart.gifting)) ...[
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.only(top: 12),
