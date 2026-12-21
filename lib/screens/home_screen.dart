@@ -136,9 +136,10 @@ class _HomeScreenState extends State<HomeScreen> {
       error = null;
     });
     try {
-      // BOOO: the website's slides and banners, live (other stores have no /booo/home: App Studio's banners stay)
-      await LiveBanners.load();
-      final r = await ApiClient.instance.get('/home');
+      // BOOO: the website's slides and banners, live (other stores have no /booo/home: App Studio's banners stay);
+      // asked at the same time as the home (not one after the other)
+      final both = await Future.wait<dynamic>([LiveBanners.load(), ApiClient.instance.get('/home')]);
+      final r = both[1];
       final d = r['data'] ?? {};
       cats = Category.shown(asList(d['categories']));
       fresh = asList(d['new_products']).map(Product.new).toList();
@@ -165,41 +166,52 @@ class _HomeScreenState extends State<HomeScreen> {
               }),
         ];
       }
-      more = [];
-      if (fresh.length < 16 && BzApp.instance.heroStyle != 'products') {
-        try {
-          final m = await ApiClient.instance.get('/products', query: {'page': 1, 'per_page': 20});
-          final known = fresh.map((p) => p.id).toSet();
-          more = productsFrom(m, [
-            ['data', 'products'],
-            ['data', 'data'],
-            ['data'],
-          ]).where((p) => !known.contains(p.id)).toList();
-        } catch (_) {}
-      }
-      // the rows that follow the website's lists (e.g. «الأكثر مبيعاً» = tag=best)
-      final got = <String, List<Product>>{};
-      final rowsN = LiveBanners.sections != null ? LiveBanners.sections!.length : 3;
-      for (final k in ['new', 'best', 'more', for (var i = 1; i <= rowsN; i++) 'row$i']) {
-        final q = LiveBanners.query(k);
-        if (q.isEmpty) continue;
-        try {
-          final m = await ApiClient.instance.get('/products', query: {'page': 1, 'per_page': 12, ...ProductFilter.parse(q)});
-          SiteLists.seen(m);
-          got[k] = productsFrom(m, [
-            ['data', 'products'],
-            ['data', 'data'],
-            ['data'],
-          ]);
-        } catch (_) {}
-      }
-      lists = got;
     } on ApiException catch (e) {
       error = e.message;
     } catch (_) {
       if (mounted) error = context.read<AppState>().t('تعذر تحميل الصفحة', 'Could not load the page');
     }
+    // the page shows now; the product rows come in as they arrive, all asked at the same time
     if (mounted) setState(() => loading = false);
+    if (error != null || !mounted) return;
+
+    final got = <String, List<Product>>{};
+    var more2 = <Product>[];
+    Future<void> moreRow() async {
+      if (fresh.length >= 16 || BzApp.instance.heroStyle == 'products') return;
+      try {
+        final m = await ApiClient.instance.get('/products', query: {'page': 1, 'per_page': 20});
+        final known = fresh.map((p) => p.id).toSet();
+        more2 = productsFrom(m, [
+          ['data', 'products'],
+          ['data', 'data'],
+          ['data'],
+        ]).where((p) => !known.contains(p.id)).toList();
+      } catch (_) {}
+    }
+
+    // the rows that follow the website's lists (e.g. «الأكثر مبيعاً» = tag=best)
+    Future<void> row(String k) async {
+      final q = LiveBanners.query(k);
+      if (q.isEmpty) return;
+      try {
+        final m = await ApiClient.instance.get('/products', query: {'page': 1, 'per_page': 12, ...ProductFilter.parse(q)});
+        SiteLists.seen(m);
+        got[k] = productsFrom(m, [
+          ['data', 'products'],
+          ['data', 'data'],
+          ['data'],
+        ]);
+      } catch (_) {}
+    }
+
+    final rowsN = LiveBanners.sections != null ? LiveBanners.sections!.length : 3;
+    await Future.wait([moreRow(), for (final k in ['new', 'best', 'more', for (var i = 1; i <= rowsN; i++) 'row$i']) row(k)]);
+    if (!mounted) return;
+    setState(() {
+      more = more2;
+      lists = got;
+    });
   }
 
   /// Bukhoor for the tall tile, then perfumes and oud oil, like the design; any other sections fill the gaps.

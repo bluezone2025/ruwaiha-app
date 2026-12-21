@@ -37,11 +37,21 @@ class NetImage extends StatelessWidget {
         errorBuilder: (_, __, ___) => Container(color: RColors.sandSoft, child: const Icon(Icons.image_not_supported_outlined, color: RColors.muted)),
       );
     }
+    // decoded no bigger than it can be drawn (the given size, else the screen's width): a 3000px store photo
+    // no longer fills the memory and slows the scroll; the photo itself is downloaded once and kept on the phone
+    final mq = MediaQuery.maybeOf(context);
+    final dpr = mq?.devicePixelRatio ?? 2.0;
+    final box = width != null && height != null ? (width! > height! ? width : height) : (width ?? (height != null && fit != BoxFit.cover ? null : mq?.size.width));
+    final mw = box != null && box.isFinite && box > 0 ? (box * dpr).round() : null;
+    final mh = mw == null && height != null && height!.isFinite && height! > 0 ? (height! * dpr).round() : null;
     return CachedNetworkImage(
       imageUrl: url,
       fit: fit,
       width: width,
       height: height,
+      memCacheWidth: mw,
+      memCacheHeight: mh,
+      fadeInDuration: const Duration(milliseconds: 200),
       placeholder: (_, __) => Container(color: RColors.sandSoft),
       errorWidget: (_, __, ___) => Container(color: RColors.sandSoft, child: const Icon(Icons.image_not_supported_outlined, color: RColors.muted)),
     );

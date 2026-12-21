@@ -129,7 +129,8 @@ jobs:
             flutter build appbundle --release "${VER[@]}" "${DEFS[@]}"
             mkdir -p out && mv build/app/outputs/bundle/release/app-release.aab "out/$APP_KEY.aab"
           else
-            flutter build apk --release "${VER[@]}" "${DEFS[@]}"
+            # phones only (arm64 + arm): no emulator (x86_64) code inside, about a third smaller
+            flutter build apk --release --target-platform android-arm,android-arm64 "${VER[@]}" "${DEFS[@]}"
             mkdir -p out && mv build/app/outputs/flutter-apk/app-release.apk "out/$APP_KEY.apk"
           fi
           rm -f android/key.properties android/app/release.p12
