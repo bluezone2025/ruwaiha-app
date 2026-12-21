@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../api/api_client.dart';
 import '../api/models.dart';
 import '../booo/kit.dart';
 import '../app_config.dart';
@@ -137,8 +138,34 @@ class Promo {
   String get linkValue => '${m['link_value'] ?? ''}';
 }
 
+/// BOOO: the website's hero slides and home banners, read from the store's own database every time the home
+/// page loads (/api/booo/home), so the app shows what the website shows: a slide or banner added, changed or
+/// removed in the dashboard changes both. App Studio keeps only the shape (cover, height, dim, speed).
+class LiveBanners {
+  /// null = not read (another store, or the store did not answer): App Studio's banners are shown.
+  static List<Map<String, dynamic>>? hero;
+
+  /// The banner rows, in the website's page order: row 1 is App Studio's group '1', and so on.
+  static List<List<Map<String, dynamic>>> rows = [];
+
+  static Future<void> load() async {
+    try {
+      final r = await ApiClient.instance.get('/booo/home');
+      final d = dig(r, ['data']);
+      if (d is! Map) return;
+      rows = [for (final p in asList(d['banners'])) asList(p['items'])];
+      hero = asList(d['hero']);
+    } catch (_) {}
+  }
+}
+
 /// The banners of one group ('hero', '1' .. '4'), in their order.
 List<Promo> promosFor(String group) {
+  if (LiveBanners.hero != null) {
+    if (group == 'hero') return LiveBanners.hero!.map(Promo.new).toList();
+    final i = int.tryParse(group);
+    if (i != null) return i >= 1 && i <= LiveBanners.rows.length ? LiveBanners.rows[i - 1].map(Promo.new).toList() : const [];
+  }
   final l = BzApp.instance.config['promos'];
   if (l is! List) return const [];
   return l.whereType<Map>().map((x) => Promo(Map<String, dynamic>.from(x))).where((p) => p.group == group && p.m['on'] != false).toList();

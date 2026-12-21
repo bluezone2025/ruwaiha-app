@@ -136,6 +136,7 @@ class _HomeScreenState extends State<HomeScreen> {
       error = null;
     });
     try {
+      if (BK.live(context)) await LiveBanners.load(); // BOOO: the website's slides and banners, live
       final r = await ApiClient.instance.get('/home');
       final d = r['data'] ?? {};
       cats = Category.shown(asList(d['categories']));
