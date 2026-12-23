@@ -1,7 +1,7 @@
 // BOOO «بطاقات الهدايا»: the website's card page (templates/booo/front/pages/gift_cards.blade.php) in the app: the design,
 // the amount (or «قيمة أخرى»), for someone / for me, the WhatsApp number, then into the cart like a toy. The same
 // rules and messages as the website; the store checks them again (POST /api/booo/gift-cards).
-import 'dart:math' as math;
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -178,6 +178,13 @@ class _BoooGiftCardsScreenState extends State<BoooGiftCardsScreen> {
   double min = 5, max = 250;
   int months = 12;
   List<GiftDesign> designs = GiftDesign.builtIn;
+
+  /// The website's card pictures (one per amount), the blank one, and «مبلغ آخر»'s picture once drawn.
+  Map<double, String> pics = {};
+  String blank = '';
+  String? customPic;
+  Timer? _picT;
+  String validAr = '', validEn = '';
   int? cartId;
 
   String mode = 'gift', design = 'bear';
@@ -198,6 +205,7 @@ class _BoooGiftCardsScreenState extends State<BoooGiftCardsScreen> {
 
   @override
   void dispose() {
+    _picT?.cancel();
     for (final c in [customCtl, toCtl, fromCtl, msgCtl, giftPhoneCtl, giftEmailCtl, selfPhoneCtl, selfEmailCtl]) {
       c.dispose();
     }
@@ -217,6 +225,12 @@ class _BoooGiftCardsScreenState extends State<BoooGiftCardsScreen> {
         min = asDouble(d['min']);
         max = asDouble(d['max']);
         months = asInt(d['months']) > 0 ? asInt(d['months']) : 12;
+        for (final p in asList(d['pictures'])) {
+          if ('${p['image'] ?? ''}'.startsWith('http')) pics[asDouble(p['amount'])] = '${p['image']}';
+        }
+        blank = '${d['blank'] ?? ''}';
+        validAr = '${d['validity_ar'] ?? ''}';
+        validEn = '${d['validity_en'] ?? ''}';
         final ds = asList(d['designs']);
         if (ds.isNotEmpty) designs = ds.map(GiftDesign.from).toList();
         amount = amounts.isNotEmpty ? amounts.first : min;
@@ -228,7 +242,10 @@ class _BoooGiftCardsScreenState extends State<BoooGiftCardsScreen> {
           design = '${line['design'] ?? 'bear'}';
           amount = asDouble(line['amount']);
           custom = customOn && !amounts.any((x) => (x - amount).abs() < .001);
-          if (custom) customCtl.text = giftShort(amount);
+          if (custom) {
+            customCtl.text = giftShort(amount);
+            _picFor(amount);
+          }
           String v(String k) => '${line[k] ?? ''}' == 'null' ? '' : '${line[k] ?? ''}';
           if (mode == 'gift') {
             toCtl.text = v('to');
@@ -253,6 +270,28 @@ class _BoooGiftCardsScreenState extends State<BoooGiftCardsScreen> {
     }
     if (selfEmailCtl.text.isEmpty) selfEmailCtl.text = '${u['email'] ?? ''}'.replaceAll('null', '');
     if (mounted) setState(() => loading = false);
+  }
+
+  /// «مبلغ آخر»: the store draws the card with that amount (halves only), as the website.
+  void _picFor(double v) {
+    _picT?.cancel();
+    customPic = null;
+    if (!(v >= min && v <= max) || (v * 2) % 1 != 0) return;
+    _picT = Timer(const Duration(milliseconds: 450), () async {
+      try {
+        final r = await ApiClient.instance.get('/booo/gift-cards/picture', query: {'amount': giftShort(v)});
+        final u = '${dig(r, ['data', 'image']) ?? ''}';
+        if (mounted && u.startsWith('http') && (value - v).abs() < .001) setState(() => customPic = u);
+      } catch (_) {}
+    });
+  }
+
+  String get picture {
+    if (custom) return customPic ?? blank;
+    for (final e in pics.entries) {
+      if ((e.key - amount).abs() < .001) return e.value;
+    }
+    return blank;
   }
 
   double get value => custom ? (double.tryParse(customCtl.text.trim().replaceAll(',', '.')) ?? 0) : amount;
@@ -313,7 +352,6 @@ class _BoooGiftCardsScreenState extends State<BoooGiftCardsScreen> {
     try {
       final r = await ApiClient.instance.post('/booo/gift-cards', body: {
         'mode': mode,
-        'design': design,
         'amount': v,
         'recipient_phone': d,
         if (gift) 'recipient_name': toCtl.text.trim(),
@@ -359,7 +397,6 @@ class _BoooGiftCardsScreenState extends State<BoooGiftCardsScreen> {
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     final cur = s.t('د.ك', 'KWD');
-    final dsg = GiftDesign.of(designs, design);
     final gift = mode == 'gift';
     final v = value;
 
@@ -418,99 +455,67 @@ class _BoooGiftCardsScreenState extends State<BoooGiftCardsScreen> {
           child: Text(error?.isNotEmpty == true ? error! : s.t('بطاقات الهدايا غير متاحة حالياً', 'Gift cards are not available now'), textAlign: TextAlign.center, style: BK.t(BK.base, color: BK.mute)),
         );
       }
-      final validity = months == 12 ? s.t('سنة', 'a year') : s.t('$months شهراً', '$months months');
+      final validity = s.ar
+          ? (validAr.isNotEmpty ? validAr : (months == 12 ? 'سنة' : '$months أشهر'))
+          : (validEn.isNotEmpty ? validEn : (months == 12 ? 'a year' : '$months months'));
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(s.t('بطاقة هدايا بووو', 'booo gift card'), style: BK.t(23, w: FontWeight.w900, height: 1.3)),
         const SizedBox(height: 6),
         Text(s.t('خلّهم يختارون اللعبة اللي يحبونها. توصلهم على واتساب، وصالحة لمدة $validity.', 'Let them pick the toy they love. Sent on WhatsApp, valid for $validity.'),
             style: BK.t(14, color: BK.mute)),
-        const SizedBox(height: 14),
-        Text.rich(TextSpan(children: [
-          TextSpan(text: v.toStringAsFixed(3), style: BK.t(30, w: FontWeight.w900)),
-          TextSpan(text: ' $cur', style: BK.t(15, w: FontWeight.w800)),
-        ])),
-        const SizedBox(height: 18),
-        // the card as it will look (the website's picture beside the form)
-        Container(
-          padding: const EdgeInsets.fromLTRB(18, 26, 18, 30),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFF6FBEF), Colors.white]),
-            borderRadius: BorderRadius.circular(28),
-            border: Border.all(color: BK.line),
-          ),
-          child: Transform.rotate(
-            angle: -3 * math.pi / 180,
-            child: BoooGiftCardArt(
-              design: dsg,
-              amount: v,
-              to: gift ? toCtl.text.trim() : s.t('لك', 'You'),
-              from: gift ? fromCtl.text.trim() : 'booo',
-            ),
-          ),
-        ),
-        const SizedBox(height: 22),
-        lbl(s.t('اختر التصميم', 'Choose a design')),
-        Row(children: [
-          for (final (i, d) in designs.indexed) ...[
-            if (i > 0) const SizedBox(width: 10),
-            Expanded(
-              child: GestureDetector(
-                onTap: () => setState(() => design = d.key),
-                child: Column(children: [
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 150),
-                    transform: Matrix4.translationValues(0, design == d.key ? -2 : 0, 0),
-                    child: AspectRatio(
-                      aspectRatio: 1.6,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [d.from, d.to]),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: design == d.key ? _dark : Colors.transparent, width: 3),
-                        ),
-                        alignment: AlignmentDirectional.topStart,
-                        padding: const EdgeInsets.all(4),
-                        child: design == d.key
-                            ? Container(width: 20, height: 20, decoration: const BoxDecoration(color: _dark, shape: BoxShape.circle), child: const Icon(Icons.check_rounded, size: 13, color: Colors.white))
-                            : null,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(s.ar ? d.ar : d.en, maxLines: 1, overflow: TextOverflow.ellipsis, style: BK.t(12.5, w: FontWeight.w800, color: const Color(0xFF444444))),
-                ]),
-              ),
-            ),
-          ],
-        ]),
-        const SizedBox(height: 20),
-        lbl(s.t('اختر المبلغ', 'Choose the amount')),
+        const SizedBox(height: 16),
+        // the store's card pictures, one per amount, and «مبلغ آخر» (the website's choices)
         LayoutBuilder(builder: (_, c) {
-          final w = (c.maxWidth - 3 * 8) / 4;
-          Widget chip(bool sel, Widget child, VoidCallback onTap) => GestureDetector(
+          final w = (c.maxWidth - 10) / 2;
+          Widget tile(bool sel, Widget child, VoidCallback onTap) => GestureDetector(
                 onTap: onTap,
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 150),
                   width: w,
-                  height: 44,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(color: sel ? _dark : Colors.white, borderRadius: BorderRadius.circular(99), border: Border.all(color: sel ? _dark : BK.line, width: 1.5)),
-                  child: child,
+                  height: w / 1.6,
+                  clipBehavior: Clip.antiAlias,
+                  transform: Matrix4.translationValues(0, sel ? -2 : 0, 0),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF6FAF1),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: sel ? _dark : const Color(0xFFE6EEF7), width: sel ? 3 : 1.5),
+                    boxShadow: sel ? const [BoxShadow(color: Color(0x33000000), blurRadius: 18, offset: Offset(0, 8), spreadRadius: -8)] : null,
+                  ),
+                  child: Stack(fit: StackFit.expand, children: [
+                    child,
+                    if (sel)
+                      PositionedDirectional(
+                        top: 6,
+                        end: 6,
+                        child: Container(width: 22, height: 22, decoration: const BoxDecoration(color: _dark, shape: BoxShape.circle), child: const Icon(Icons.check_rounded, size: 14, color: Colors.white)),
+                      ),
+                  ]),
                 ),
               );
-          return Wrap(spacing: 8, runSpacing: 8, children: [
+          return Wrap(spacing: 10, runSpacing: 10, children: [
             for (final a in amounts)
-              chip(
+              tile(
                   !custom && (a - amount).abs() < .001,
-                  Text.rich(TextSpan(children: [
-                    TextSpan(text: giftShort(a), style: BK.t(14, w: FontWeight.w900, color: !custom && (a - amount).abs() < .001 ? Colors.white : BK.ink)),
-                    TextSpan(text: ' $cur', style: BK.t(11, w: FontWeight.w800, color: !custom && (a - amount).abs() < .001 ? const Color(0xFFDDDDDD) : BK.mute)),
-                  ])),
+                  pics[a] != null
+                      ? NetImage(pics[a]!, fit: BoxFit.cover)
+                      : Center(child: Text('${giftShort(a)} $cur', style: BK.t(18, w: FontWeight.w900))),
                   () => setState(() {
                         custom = false;
                         amount = a;
                       })),
-            if (customOn) chip(custom, Text(s.t('قيمة أخرى', 'Other'), style: BK.t(14, w: FontWeight.w900, color: custom ? Colors.white : BK.ink)), () => setState(() => custom = true)),
+            if (customOn)
+              tile(
+                  custom,
+                  Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Container(width: 30, height: 30, decoration: BoxDecoration(color: BK.main, shape: BoxShape.circle), child: const Icon(Icons.add_rounded, size: 18, color: BK.ink)),
+                    const SizedBox(height: 6),
+                    Text(s.t('مبلغ آخر', 'Other amount'), style: BK.t(14, w: FontWeight.w900)),
+                    Text(s.t('من ${giftShort(min)} إلى ${giftShort(max)} د.ك', 'From ${giftShort(min)} to ${giftShort(max)} KWD'), style: BK.t(11, w: FontWeight.w700, color: BK.mute)),
+                  ]),
+                  () => setState(() {
+                        custom = true;
+                        _picFor(value);
+                      })),
           ]);
         }),
         if (custom) ...[
@@ -520,13 +525,40 @@ class _BoooGiftCardsScreenState extends State<BoooGiftCardsScreen> {
             autofocus: true,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             style: BK.t(14.5),
-            onChanged: (_) => setState(() {}),
-            decoration: _in(s.t('اكتب القيمة من ${giftShort(min)} إلى ${giftShort(max)} د.ك', 'From ${giftShort(min)} to ${giftShort(max)} KWD'), line: BK.line),
+            onChanged: (_) => setState(() => _picFor(value)),
+            decoration: _in(s.t('اكتب المبلغ بالدينار', 'Type the amount in KWD'), line: BK.line),
           ),
         ],
         const SizedBox(height: 10),
         Text(s.t('بالدينار الكويتي. تقدر تستخدم جزءاً منها وتحتفظ بالباقي.', 'In Kuwaiti dinar. Use part of it and keep the rest.'), style: BK.t(12.5, color: BK.mute)),
-        const SizedBox(height: 22),
+        const SizedBox(height: 18),
+        Text.rich(TextSpan(children: [
+          TextSpan(text: v.toStringAsFixed(3), style: BK.t(30, w: FontWeight.w900)),
+          TextSpan(text: ' $cur', style: BK.t(15, w: FontWeight.w800)),
+        ])),
+        const SizedBox(height: 12),
+        // the chosen card, and who it is for (the website's picture beside the form)
+        ClipRRect(
+          borderRadius: BorderRadius.circular(22),
+          child: AspectRatio(
+            aspectRatio: 1.6,
+            child: picture.isNotEmpty
+                ? NetImage(picture, fit: BoxFit.cover)
+                : BoooGiftCardArt(design: GiftDesign.of(designs, design), amount: v, to: gift ? toCtl.text.trim() : '', from: gift ? fromCtl.text.trim() : ''),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          gift
+              ? [
+                  if (toCtl.text.trim().isNotEmpty) '${s.t('إلى ', 'To ')}${toCtl.text.trim()}',
+                  if (fromCtl.text.trim().isNotEmpty) '${s.t('من ', 'From ')}${fromCtl.text.trim()}',
+                ].join(' · ')
+              : s.t('لك', 'For you'),
+          textAlign: TextAlign.center,
+          style: BK.t(13.5, w: FontWeight.w800, color: const Color(0xFF444444)),
+        ),
+        const SizedBox(height: 20),
         lbl(s.t('لمن الهدية؟', 'Who is the gift for?')),
         Container(
           padding: const EdgeInsets.all(6),
@@ -629,8 +661,8 @@ class _BoooGiftCardsScreenState extends State<BoooGiftCardsScreen> {
         const SizedBox(height: 8),
         for (final t in [
           s.t('تُستخدم على كل ألعاب بووو. تقدر تستخدم جزءاً منها الآن وتحتفظ بالباقي.', 'Works on every booo toy. Use part of it now and keep the rest.'),
-          s.t('صالحة ${months == 12 ? 'لمدة سنة' : '$months شهراً'}، ولا تُستبدل نقداً.', 'Valid for ${months == 12 ? 'a year' : '$months months'} and not exchangeable for cash.'),
-          s.t('بعد الدفع تضغط «أرسل على واتساب» في صفحة الطلب، فتوصل البطاقة فوراً.', 'After paying, tap «Send on WhatsApp» on the order page and the card arrives at once.'),
+          s.t('صالحة لمدة $validity، ولا تُستبدل نقداً.', 'Valid for $validity and not exchangeable for cash.'),
+          s.t('بعد الدفع تضغط «أرسل على واتساب» في صفحة الطلب، فتوصل البطاقة برمزها فوراً.', 'After paying, tap «Send on WhatsApp» on the order page and the card arrives with its code at once.'),
         ])
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
@@ -710,6 +742,10 @@ class BoooOrderGiftCards extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(color: const Color(0xFFF7FBF2), borderRadius: BorderRadius.circular(BK.r(16))),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if ('${c['image'] ?? ''}'.startsWith('http')) ...[
+                ClipRRect(borderRadius: BorderRadius.circular(12), child: AspectRatio(aspectRatio: 1.6, child: NetImage('${c['image']}', fit: BoxFit.cover))),
+                const SizedBox(height: 10),
+              ],
               Text.rich(TextSpan(style: BK.t(BK.sm, w: FontWeight.w900), children: [
                 TextSpan(text: '${BK.kwd(asDouble(c['amount']), s.ar)} · '),
                 TextSpan(text: '${c['mode']}' == 'self' ? s.t('لك', 'For you') : '${s.t('إلى ', 'To ')}${c['to'] ?? ''}'),
