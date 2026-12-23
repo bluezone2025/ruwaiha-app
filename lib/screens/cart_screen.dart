@@ -561,7 +561,7 @@ class _CartScreenState extends State<CartScreen> {
               onTap: open,
               child: ClipRRect(
                   borderRadius: BorderRadius.circular(BK.r(16)),
-                  child: SizedBox(width: 80, height: 80, child: gc != null ? Padding(padding: const EdgeInsets.all(4), child: NetImage(p.image, fit: BoxFit.contain)) : NetImage(p.image))),
+                  child: SizedBox(width: 80, height: 80, child: NetImage(p.image, fit: gc != null ? BoxFit.contain : BoxFit.cover))),
             ),
             const SizedBox(width: 16),
             Expanded(
