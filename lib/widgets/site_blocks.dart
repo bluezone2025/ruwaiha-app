@@ -78,6 +78,12 @@ void openSiteLink(BuildContext context, String type, String value, {String title
         return;
       }
       break;
+    case 'sub_category':
+      if (id > 0) {
+        nav.push(MaterialPageRoute(builder: (_) => ProductsScreen(title: t, filter: ProductFilter()..extra = {'sub_category_id': '$id'})));
+        return;
+      }
+      break;
     case 'brand':
       if (id > 0) {
         nav.push(MaterialPageRoute(builder: (_) => ProductsScreen(title: t, filter: ProductFilter()..brand = id)));
@@ -174,21 +180,66 @@ class LiveBanners {
     return t.isEmpty ? '${l[i]['title_ar'] ?? ''}' : t;
   }
 
+  /// BZ_APP_LIVE_HOME: the store's featured brands from its dashboard (null = App Studio's).
+  static List<Map<String, dynamic>>? brands;
+
   static Future<void> load() async {
-    if (_none) return;
+    if (!_none) {
+      try {
+        final r = await ApiClient.instance.get('/booo/home');
+        final d = dig(r, ['data']);
+        if (d is! Map) return;
+        rows = [for (final p in asList(d['banners'])) asList(p['items'])];
+        if (d['sections'] is List) sections = asList(d['sections']);
+        hero = asList(d['hero']);
+        return;
+      } on ApiException catch (e) {
+        if (e.status != 404) return;
+        _none = true; // not a booo store: do not ask again
+      } catch (_) {
+        return;
+      }
+    }
+    await _appHome();
+  }
+
+  /// BZ_APP_LIVE_HOME: any store, when App Studio's «الرئيسية من لوحة تحكم المتجر» is on: the hero slides,
+  /// the banners (in the website's page order: row 1 = App Studio's group '1' …) and the featured brands,
+  /// read from the store's dashboard (GET /api/app/home) each time the home loads. Off, or a store without
+  /// /api/app/home: nothing changes, App Studio's banners stay.
+  static Future<void> _appHome() async {
+    if (BzApp.instance.group('live')['home'] != true) {
+      // switched off (e.g. in the studio's phone): back to App Studio's banners
+      hero = null;
+      rows = [];
+      brands = null;
+      return;
+    }
+    if (_noApp) return;
     try {
-      final r = await ApiClient.instance.get('/booo/home');
+      final r = await ApiClient.instance.get('/app/home');
       final d = dig(r, ['data']);
       if (d is! Map) return;
-      rows = [for (final p in asList(d['banners'])) asList(p['items'])];
-      if (d['sections'] is List) sections = asList(d['sections']);
-      hero = asList(d['hero']);
+      hero = _phone(asList(d['hero']));
+      rows = [for (final p in asList(d['banners'])) _phone(asList(p['items']))]..removeWhere((l) => l.isEmpty);
+      final b = asList(d['brands']);
+      brands = [
+        for (final m in b)
+          {'name': '${m['name_ar'] ?? m['name_en'] ?? ''}', 'image': '${m['logo'] ?? ''}', 'link_type': 'brand', 'link_value': '${m['id'] ?? ''}'},
+      ];
     } on ApiException catch (e) {
-      if (e.status == 404) _none = true; // not a booo store: do not ask again
+      if (e.status == 404) _noApp = true; // an older store: do not ask again
     } catch (_) {}
   }
 
+  /// The pictures made for phones first: a slide set to «الكمبيوتر» only is left out when others are there.
+  static List<Map<String, dynamic>> _phone(List<Map<String, dynamic>> l) {
+    final p = l.where((m) => '${m['device'] ?? ''}' != 'desktop').toList();
+    return p.isNotEmpty ? p : l;
+  }
+
   static bool _none = false;
+  static bool _noApp = false;
 }
 
 /// The banners of one group ('hero', '1' .. '4'), in their order.
@@ -493,6 +544,8 @@ class CategoryTiles extends StatelessWidget {
 // ---------------------------------------------------------------- brands
 
 List<Map<String, dynamic>> brandItems() {
+  final live = LiveBanners.brands; // BZ_APP_LIVE_HOME
+  if (live != null && live.isNotEmpty) return live;
   final l = BzApp.instance.group('brands')['items'];
   if (l is! List) return const [];
   return l
