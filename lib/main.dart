@@ -15,6 +15,7 @@ import 'sim/sim_bridge.dart';
 import 'screens/account_screen.dart';
 import 'screens/cart_screen.dart';
 import 'screens/categories_screen.dart';
+import 'links.dart';
 import 'push.dart';
 import 'screens/home_screen.dart';
 import 'screens/products_screen.dart';
@@ -46,6 +47,7 @@ Future<void> main() async {
     child: const RuwaihaApp(),
   ));
   unawaited(BzFirebase.init());
+  StoreLinks.start(); // BZ_APP_LINKS
 }
 
 class RuwaihaApp extends StatelessWidget {

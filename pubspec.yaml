@@ -17,6 +17,8 @@ dependencies:
   cached_network_image: ^3.4.1
   webview_flutter: ^4.10.0
   url_launcher: ^6.3.1
+  # BZ_APP_LINKS: the store's product / section links open in the app (Android App Links)
+  app_links: ^6.3.3
   google_fonts: ^6.2.1
   audioplayers: ^6.1.0
   html: ^0.15.4
