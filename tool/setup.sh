@@ -41,6 +41,21 @@ fetch_font "Alexandria:wght@300;400;500;600;700" ar
 flutter pub get
 dart run flutter_launcher_icons || echo "Icons skipped: add assets/icon/app_icon.png (1024x1024 PNG)"
 
+# 6) the App Store icon (the 1024 "ios-marketing" image in AppIcon). App Store Connect shows this one,
+#    not the home screen icons, so write it from the same app_icon.png, without transparency.
+ICONSET=ios/Runner/Assets.xcassets/AppIcon.appiconset
+STORE_ICON=$(python3 -c "import json;print(next((i['filename'] for i in json.load(open('$ICONSET/Contents.json'))['images'] if i.get('idiom')=='ios-marketing' and i.get('filename')),''))" 2>/dev/null)
+if [ -n "$STORE_ICON" ] && [ -f assets/icon/app_icon.png ]; then
+  if command -v sips >/dev/null; then
+    sips -s format jpeg assets/icon/app_icon.png --out /tmp/bz_store_icon.jpg >/dev/null \
+      && sips -s format png -z 1024 1024 /tmp/bz_store_icon.jpg --out "$ICONSET/$STORE_ICON" >/dev/null \
+      && echo "App Store icon: $ICONSET/$STORE_ICON"
+  else
+    python3 -c "from PIL import Image;Image.open('assets/icon/app_icon.png').convert('RGB').resize((1024,1024)).save('$ICONSET/$STORE_ICON')" \
+      && echo "App Store icon: $ICONSET/$STORE_ICON" || echo "WARNING: App Store icon not written ($ICONSET/$STORE_ICON)"
+  fi
+fi
+
 echo
 echo "Ready. Try it:   flutter run"
 echo "Android build:   flutter build appbundle --release"
