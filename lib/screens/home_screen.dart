@@ -313,7 +313,11 @@ class _HomeScreenState extends State<HomeScreen> {
       }
     }
 
-    final on = bz.home.where((b) => b['on'] != false).toList();
+    // BZ_APP_HOME_CANVAS: a store drawn by the BlueZone Builder: its own order, App Studio's footer at the end
+    final liveOrder = LiveBanners.blocks;
+    final on = liveOrder != null
+        ? [...liveOrder, ...bz.home.where((b) => b['on'] != false && '${b['type']}' == 'footer')]
+        : bz.home.where((b) => b['on'] != false).toList();
     for (int bi = 0; bi < on.length; bi++) {
       final b = on[bi];
       if (booo) {
@@ -507,7 +511,12 @@ class _HomeScreenState extends State<HomeScreen> {
           break;
         case 'row_1':
         case 'row_2':
-        case 'row_3': {
+        case 'row_3':
+        case 'row_4':
+        case 'row_5':
+        case 'row_6':
+        case 'row_7':
+        case 'row_8': {
           // more rows of the website's own lists (e.g. «هدايا هلا فبراير» = section=2)
           final n = int.parse('${b['type']}'.substring(4));
           // after App Studio's last row, the store's other «أقسام الرئيسية» rows (4, 5 …)
@@ -530,7 +539,11 @@ class _HomeScreenState extends State<HomeScreen> {
         case 'promos_1':
         case 'promos_2':
         case 'promos_3':
-        case 'promos_4': {
+        case 'promos_4':
+        case 'promos_5':
+        case 'promos_6':
+        case 'promos_7':
+        case 'promos_8': {
           final list = promosFor('${b['type']}'.substring(7));
           if (list.isNotEmpty) blocks.add(pad([Reveal(child: PromoGroup(list))]));
           break;
