@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -66,9 +68,11 @@ class PaymentFlow {
     if (url != null && kIsWeb) {
       // App Studio's simulator (web build): no in-app browser there, so the gateway opens in a new tab;
       // the order stays waiting for its payment, as on the website
-      await launchUrl(Uri.parse(url), webOnlyWindowName: '_blank');
+      try {
+        await launchUrl(Uri.parse(url), webOnlyWindowName: '_blank');
+      } catch (_) {} // a blocked pop-up: the waiting screen has the button
       await cart.refresh();
-      nav.pushAndRemoveUntil(MaterialPageRoute(builder: (_) => OrderDoneScreen(orderId: id, paid: false)), (route) => route.isFirst);
+      nav.pushAndRemoveUntil(MaterialPageRoute(builder: (_) => SimPaymentWait(url: url, orderId: id)), (route) => route.isFirst);
       return;
     }
     if (url != null) {
@@ -146,6 +150,93 @@ class _PaymentWebViewState extends State<PaymentWebView> {
             : null,
       ),
       body: WebViewWidget(controller: ctrl),
+    );
+  }
+}
+
+/// BZ_SIM_PAY_WAIT: App Studio's simulator (web) only. The gateway's page is in another tab, so this screen
+/// waits for the order to be paid (it asks the store every few seconds) instead of saying «تم استلام طلبك»
+/// at once. Paid: the order's done screen as in the app. The real apps pay inside the app (PaymentWebView).
+class SimPaymentWait extends StatefulWidget {
+  final String url;
+  final int orderId;
+  const SimPaymentWait({super.key, required this.url, required this.orderId});
+  @override
+  State<SimPaymentWait> createState() => _SimPaymentWaitState();
+}
+
+class _SimPaymentWaitState extends State<SimPaymentWait> {
+  Timer? timer;
+  int tries = 0;
+  bool checking = false;
+
+  @override
+  void initState() {
+    super.initState();
+    timer = Timer.periodic(const Duration(seconds: 4), (_) => check());
+  }
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> check() async {
+    if (checking || !mounted) return;
+    if (++tries > 75) timer?.cancel(); // about five minutes, then the buttons only
+    checking = true;
+    var paid = false;
+    try {
+      final r = await ApiClient.instance.get('/order/${widget.orderId}');
+      final st = '${dig(r, ['data', 'payment_status']) ?? dig(r, ['data', 'order', 'payment_status']) ?? ''}'.toLowerCase();
+      paid = st == 'paid';
+    } catch (_) {}
+    checking = false;
+    if (!paid || !mounted) return;
+    timer?.cancel();
+    await context.read<CartState>().clearAll();
+    if (!mounted) return;
+    Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => OrderDoneScreen(orderId: widget.orderId, paid: true)), (route) => route.isFirst);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(28),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const SizedBox(width: 44, height: 44, child: CircularProgressIndicator(strokeWidth: 3, color: RColors.brownInk)),
+              const SizedBox(height: 22),
+              Text(s.t('بانتظار إتمام الدفع', 'Waiting for the payment'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 20, color: RColors.ink)),
+              const SizedBox(height: 8),
+              if (widget.orderId > 0) Text('${s.t('رقم الطلب', 'Order number')}: #${widget.orderId}', style: const TextStyle(color: RColors.muted, fontWeight: FontWeight.w500)),
+              const SizedBox(height: 10),
+              Text(
+                s.t('فُتحت صفحة الدفع في نافذة جديدة. أكمل الدفع هناك، وستظهر النتيجة هنا تلقائيًا.', 'The payment page opened in a new tab. Pay there and the result shows here by itself.'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: RColors.text, height: 1.7),
+              ),
+              const SizedBox(height: 24),
+              ElevatedButton(
+                onPressed: () => launchUrl(Uri.parse(widget.url), webOnlyWindowName: '_blank'),
+                child: Text(s.t('فتح صفحة الدفع', 'Open the payment page')),
+              ),
+              const SizedBox(height: 10),
+              OutlinedButton(onPressed: check, child: Text(s.t('تحقق من الدفع الآن', 'Check the payment now'))),
+              const SizedBox(height: 6),
+              TextButton(
+                onPressed: () => Navigator.of(context).pushAndRemoveUntil(
+                    MaterialPageRoute(builder: (_) => OrderDoneScreen(orderId: widget.orderId, paid: false)), (route) => route.isFirst),
+                child: Text(s.t('لاحقًا', 'Later'), style: const TextStyle(color: RColors.muted)),
+              ),
+            ]),
+          ),
+        ),
+      ),
     );
   }
 }

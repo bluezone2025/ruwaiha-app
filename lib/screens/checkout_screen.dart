@@ -224,7 +224,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       final r = await ApiClient.instance.post('/apply/coupon', body: {'coupon_code': code});
       final c = r is Map ? r['coupon'] : null;
       setState(() {
-        discount = asDouble(c is Map ? c['discount_value'] : 0);
+        // the store sends discount_value next to the coupon (not inside it): the discount the order will get
+        final dv = r is Map && r['discount_value'] != null ? r['discount_value'] : (c is Map ? c['discount_value'] : 0);
+        discount = asDouble(dv);
         appliedCoupon = code;
       });
       if (mounted) toast(context, '${r is Map ? r['message'] ?? '' : ''}'.isEmpty ? s.t('تم تطبيق الكوبون', 'Coupon applied') : '${r['message']}');

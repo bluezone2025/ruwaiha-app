@@ -78,6 +78,12 @@ void openSiteLink(BuildContext context, String type, String value, {String title
         return;
       }
       break;
+    case 'sub_category':
+      if (id > 0) {
+        nav.push(MaterialPageRoute(builder: (_) => ProductsScreen(title: t, filter: ProductFilter()..extra = {'sub_category_id': '$id'})));
+        return;
+      }
+      break;
     case 'brand':
       if (id > 0) {
         nav.push(MaterialPageRoute(builder: (_) => ProductsScreen(title: t, filter: ProductFilter()..brand = id)));
@@ -157,7 +163,9 @@ class LiveBanners {
     final l = sections;
     if (m != null && l != null) {
       final i = int.parse(m.group(1)!) - 1;
-      return i < l.length ? 'section=${l[i]['id']}' : '';
+      if (i >= l.length) return '';
+      if (l[i].containsKey('query')) return '${l[i]['query'] ?? ''}'; // BZ_APP_HOME_CANVAS: the row's own list
+      return 'section=${l[i]['id']}';
     }
     final q = '${BzApp.instance.group('sections')['${key}_query'] ?? ''}'.trim();
     return q == 'null' ? '' : q;
@@ -174,21 +182,103 @@ class LiveBanners {
     return t.isEmpty ? '${l[i]['title_ar'] ?? ''}' : t;
   }
 
+  /// BZ_APP_LIVE_HOME: the store's featured brands from its dashboard (null = App Studio's).
+  static List<Map<String, dynamic>>? brands;
+
+  /// BZ_APP_HOME_CANVAS: the home's blocks in the website's order (App Studio block types), or null = App Studio's list.
+  static List<Map<String, dynamic>>? blocks;
+  static bool _canvasSections = false;
+
   static Future<void> load() async {
-    if (_none) return;
+    if (!_none) {
+      try {
+        final r = await ApiClient.instance.get('/booo/home');
+        final d = dig(r, ['data']);
+        if (d is! Map) return;
+        rows = [for (final p in asList(d['banners'])) asList(p['items'])];
+        if (d['sections'] is List) sections = asList(d['sections']);
+        hero = asList(d['hero']);
+        return;
+      } on ApiException catch (e) {
+        if (e.status != 404) return;
+        _none = true; // not a booo store: do not ask again
+      } catch (_) {
+        return;
+      }
+    }
+    await _appHome();
+  }
+
+  /// BZ_APP_LIVE_HOME: any store, when App Studio's «الرئيسية من لوحة تحكم المتجر» is on: the hero slides,
+  /// the banners (in the website's page order: row 1 = App Studio's group '1' …) and the featured brands,
+  /// read from the store's dashboard (GET /api/app/home) each time the home loads. Off, or a store without
+  /// /api/app/home: nothing changes, App Studio's banners stay.
+  static Future<void> _appHome() async {
+    if (BzApp.instance.group('live')['home'] != true) {
+      // switched off (e.g. in the studio's phone): back to App Studio's banners
+      hero = null;
+      rows = [];
+      brands = null;
+      blocks = null;
+      if (_canvasSections) sections = null;
+      return;
+    }
+    if (_noApp) return;
     try {
-      final r = await ApiClient.instance.get('/booo/home');
+      final r = await ApiClient.instance.get('/app/home');
       final d = dig(r, ['data']);
       if (d is! Map) return;
-      rows = [for (final p in asList(d['banners'])) asList(p['items'])];
-      if (d['sections'] is List) sections = asList(d['sections']);
-      hero = asList(d['hero']);
+      hero = _phone(asList(d['hero']));
+      rows = [for (final p in asList(d['banners'])) _phone(asList(p['items']))]..removeWhere((l) => l.isEmpty);
+      // BZ_APP_HOME_CANVAS: a store drawn by the BlueZone Builder sends its home order too
+      final bl = asList(d['blocks']);
+      if (bl.isNotEmpty) {
+        final secs = <Map<String, dynamic>>[];
+        final order = <Map<String, dynamic>>[];
+        for (final b in bl) {
+          switch ('${b['kind']}') {
+            case 'hero':
+              order.add({'type': 'hero', 'on': true});
+              break;
+            case 'categories':
+              order.add({'type': 'categories', 'on': true});
+              break;
+            case 'products':
+              secs.add({'title_ar': b['title_ar'], 'title_en': b['title_en'], 'query': '${b['query'] ?? ''}'});
+              order.add({'type': 'row_${secs.length}', 'on': true});
+              break;
+            case 'banners':
+              order.add({'type': 'promos_${b['n']}', 'on': true});
+              break;
+            case 'brands':
+              order.add({'type': 'brands', 'on': true});
+              break;
+          }
+        }
+        sections = secs;
+        _canvasSections = true;
+        blocks = order;
+      } else {
+        blocks = null;
+      }
+      final b = asList(d['brands']);
+      brands = [
+        for (final m in b)
+          {'name': '${m['name_ar'] ?? m['name_en'] ?? ''}', 'image': '${m['logo'] ?? ''}', 'link_type': 'brand', 'link_value': '${m['id'] ?? ''}'},
+      ];
     } on ApiException catch (e) {
-      if (e.status == 404) _none = true; // not a booo store: do not ask again
+      if (e.status == 404) _noApp = true; // an older store: do not ask again
     } catch (_) {}
   }
 
+  /// The pictures made for phones first: a slide set to «الكمبيوتر» only is left out when others are there.
+  static List<Map<String, dynamic>> _phone(List<Map<String, dynamic>> l) {
+    final p = l.where((m) => '${m['device'] ?? ''}' != 'desktop').toList();
+    return p.isNotEmpty ? p : l;
+  }
+
   static bool _none = false;
+  static bool _noApp = false;
 }
 
 /// The banners of one group ('hero', '1' .. '4'), in their order.
@@ -493,6 +583,8 @@ class CategoryTiles extends StatelessWidget {
 // ---------------------------------------------------------------- brands
 
 List<Map<String, dynamic>> brandItems() {
+  final live = LiveBanners.brands; // BZ_APP_LIVE_HOME
+  if (live != null && live.isNotEmpty) return live;
   final l = BzApp.instance.group('brands')['items'];
   if (l is! List) return const [];
   return l
