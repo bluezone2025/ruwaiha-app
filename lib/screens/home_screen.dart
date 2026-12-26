@@ -124,7 +124,8 @@ class _HomeScreenState extends State<HomeScreen> {
   /// What the loaded rows depend on in App Studio (the website lists of the rows and the top's shape).
   String _wantSig() {
     final g = BzApp.instance.group('sections');
-    return [for (final k in const ['new', 'best', 'more', 'row1', 'row2', 'row3']) '${g['${k}_query'] ?? ''}', BzApp.instance.heroStyle].join('|');
+    // BZ_APP_LIVE_HOME: switching «الرئيسية من لوحة تحكم المتجر» reloads the home (the studio's phone too)
+    return [for (final k in const ['new', 'best', 'more', 'row1', 'row2', 'row3']) '${g['${k}_query'] ?? ''}', BzApp.instance.heroStyle, '${BzApp.instance.group('live')['home']}'].join('|');
   }
 
   String _loadedSig = '';
