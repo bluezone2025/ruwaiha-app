@@ -264,7 +264,7 @@ class _CartScreenState extends State<CartScreen> {
       final r = await ApiClient.instance.post('/apply/coupon', body: {'coupon_code': code});
       cart.coupon = code;
       final c = r is Map ? r['coupon'] : null;
-      cart.couponOff = asDouble(c is Map ? c['discount_value'] : 0);
+      cart.couponOff = asDouble(r is Map && r['discount_value'] != null ? r['discount_value'] : (c is Map ? c['discount_value'] : 0)); // sent next to the coupon
       couponMsg = '${r is Map ? r['message'] ?? '' : ''}';
       if (couponMsg!.isEmpty) couponMsg = s.t('تم تطبيق الكود، يظهر الخصم في صفحة إتمام الطلب', 'Code applied, the discount shows at checkout');
     } on ApiException catch (e) {
