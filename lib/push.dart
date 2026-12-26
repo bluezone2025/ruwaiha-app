@@ -14,6 +14,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'app_config.dart';
 import 'fonts.dart';
 import 'screens/product_screen.dart';
+import 'widgets/site_blocks.dart' show openSiteLink;
 import 'widgets/common.dart';
 
 /// Opens screens from a notification tap.
@@ -120,14 +121,24 @@ class BzFirebase {
     } catch (_) {}
   }
 
-  /// A tapped notification: "product:12" opens that product, an https link opens in the browser.
+  /// A tapped notification: "product:12" opens that product, "category:5" that category (BZ_APP_PUSH_CAMPAIGNS),
+  /// an https link opens in the browser. The platform counts the open (no personal data).
   static void _open(RemoteMessage msg) {
+    final id = '${msg.data['push_id'] ?? ''}'.trim();
+    if (id.isNotEmpty && BzApp.key.isNotEmpty) {
+      unawaited(http.post(Uri.parse('${BzApp.platform}/api/bz/app/${BzApp.key}/push/$id/open'), headers: {'Accept': 'application/json'}).catchError((_) => http.Response('', 0)));
+    }
     final link = '${msg.data['link'] ?? ''}'.trim();
     if (link.isEmpty) return;
     final nav = bzNavigator.currentState;
     if (link.startsWith('product:')) {
-      final id = int.tryParse(link.substring(8));
-      if (id != null && nav != null) nav.push(MaterialPageRoute(builder: (_) => ProductScreen(productId: id)));
+      final pid = int.tryParse(link.substring(8));
+      if (pid != null && nav != null) nav.push(MaterialPageRoute(builder: (_) => ProductScreen(productId: pid)));
+      return;
+    }
+    if (link.startsWith('category:')) {
+      final ctx = bzNavigator.currentContext;
+      if (ctx != null) openSiteLink(ctx, 'category', link.substring(9));
       return;
     }
     if (link.startsWith('https://')) {

@@ -20,6 +20,7 @@ import '../widgets/common.dart';
 import '../widgets/effects.dart';
 import '../widgets/footer.dart';
 import '../widgets/product_styles.dart';
+import '../widgets/app_popup.dart';
 import '../widgets/site_blocks.dart';
 import 'cart_screen.dart';
 import 'categories_screen.dart';
@@ -119,6 +120,10 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     load();
+    // BZ_APP_POPUP: the store's popup, once the home is there
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) AppPopup.maybeShow(context);
+    });
   }
 
   /// What the loaded rows depend on in App Studio (the website lists of the rows and the top's shape).

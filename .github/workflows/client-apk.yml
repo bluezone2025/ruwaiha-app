@@ -112,6 +112,8 @@ jobs:
             cp "$B/google-services.json" android/app/google-services.json
             python3 tool/patch_platforms.py
           fi
+          # BZ_APP_LINKS: the store's links open in the app (switched on in the platform's publish page)
+          if [ -f "$B/links_host" ]; then python3 tool/app_links.py "$(head -c 200 "$B/links_host")"; fi
           [ -f "$B/play.json" ] && echo "play=1" >> "$GITHUB_OUTPUT" || true
       - name: Build
         run: |
